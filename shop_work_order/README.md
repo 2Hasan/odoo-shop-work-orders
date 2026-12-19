@@ -105,7 +105,7 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
 
 ## Requirements
 
-- **Odoo 18.0**, Community or Enterprise.
+- **Odoo 18.0.** It uses only Community modules; it is developed and tested on Odoo 18.0 Enterprise and has not been tested on Community yet.
 - Modules (installed automatically): `point_of_sale`, `crm`, `sale`, `account`, `mail`, `resource`.
 - Optional: the Enterprise module **Settle Due** (`pos_settle_due`). When it is installed, the amount the
   customer owes is Odoo's own figure, the one shown in the POS customer list. Without it, the module
