@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_orders" xml:space="preserve">
+    <t t-name="shop_work_order.OrdersPopup">
+        <Dialog title.translate="Orders" size="'xl'" contentClass="'wo-dialog'">
+            <OrdersList onLeave="props.close"/>
+            <t t-set-slot="footer">
+                <button class="btn btn-secondary" t-on-click="props.close">Back</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

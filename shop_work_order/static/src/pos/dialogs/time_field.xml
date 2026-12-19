@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_time_field" xml:space="preserve">
+    <t t-name="shop_work_order.TimeField">
+        <div class="d-flex flex-column gap-2">
+            <input type="datetime-local" class="form-control form-control-lg" t-att-value="props.value"
+                   t-on-change="(ev) => this.update(ev.target.value)"/>
+            <div class="d-flex flex-wrap gap-2">
+                <t t-foreach="props.quickTimes" t-as="quickTime" t-key="quickTime.key">
+                    <button class="btn btn-secondary" t-on-click="() => this.quick(quickTime.key)"><t t-esc="quickTime.label"/></button>
+                </t>
+            </div>
+            <div t-if="chosen" class="wo-chosen-time"><i class="fa fa-fw fa-clock-o"/> <t t-esc="chosen"/></div>
+            <div t-if="state.moved" class="alert alert-info mb-0" role="status">The shop is closed then. This is the next time it opens.</div>
+            <div t-if="state.outsideHours" class="alert alert-warning mb-0" role="status">This time is outside shop hours.</div>
+            <div t-if="state.error" class="alert alert-danger mb-0" role="alert"><t t-esc="state.error"/></div>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_receipt" xml:space="preserve">
+    <!-- Printed on the receipt and on the work ticket: the customer and the workshop look for this first. -->
+    <t t-name="shop_work_order.PickupBox">
+        <div class="wo-pickup-box">
+            <div class="wo-pickup-label">Pickup Time</div>
+            <div class="wo-pickup-day" t-esc="pickup.day"/>
+            <div class="wo-pickup-time" t-esc="pickup.time"/>
+        </div>
+    </t>
+
+    <t t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('pos-receipt-order-data')][1]" position="before">
+            <div t-if="props.data.wo_requested" class="wo-receipt">
+                <t t-if="props.data.wo_pickup" t-call="shop_work_order.PickupBox">
+                    <t t-set="pickup" t-value="props.data.wo_pickup"/>
+                </t>
+                <div t-if="props.data.wo_name" class="wo-receipt-number">Work order: <b dir="ltr" t-esc="props.data.wo_name"/></div>
+            </div>
+        </xpath>
+    </t>
+</templates>

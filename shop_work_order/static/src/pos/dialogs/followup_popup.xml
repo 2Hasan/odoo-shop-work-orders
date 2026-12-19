@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_followup" xml:space="preserve">
+    <t t-name="shop_work_order.FollowupPopup">
+        <Dialog title.translate="Follow-up" size="'md'" contentClass="'wo-dialog'">
+            <div class="d-flex flex-column gap-2">
+                <div t-if="props.card" class="fw-bold"><span dir="auto" t-esc="props.card.partner or props.card.name"/></div>
+                <t t-else="">
+                    <label class="fw-bold" for="wo_followup_phone">Phone</label>
+                    <input type="tel" id="wo_followup_phone" class="form-control form-control-lg" t-model="state.phone" placeholder="Phone number"/>
+                </t>
+                <label class="fw-bold" for="wo_followup_summary">Summary</label>
+                <textarea class="form-control" id="wo_followup_summary" rows="3" t-model="state.summary" t-att-placeholder="placeholder"/>
+                <div class="btn-group">
+                    <input type="radio" class="btn-check" id="wo_wait_customer" value="customer" t-model="state.waiting"/>
+                    <label class="btn btn-outline-secondary" for="wo_wait_customer">Waiting on customer</label>
+                    <input type="radio" class="btn-check" id="wo_wait_us" value="us" t-model="state.waiting"/>
+                    <label class="btn btn-outline-secondary" for="wo_wait_us">Customer waiting on us</label>
+                </div>
+                <div class="fw-bold">Next follow-up</div>
+                <WoTimeField value="state.next" quickTimes="quickTimes" onChange="(value) => this.setNext(value)"/>
+                <div t-if="state.error" class="alert alert-danger mb-0" role="alert"><t t-esc="state.error"/></div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="save">Save</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

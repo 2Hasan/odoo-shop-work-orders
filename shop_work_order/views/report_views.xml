@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Today's List (spec 7.10) -->
+    <record id="view_shop_work_todays_line_list" model="ir.ui.view">
+        <field name="name">shop.work.todays.line.list</field>
+        <field name="model">shop.work.todays.line</field>
+        <field name="arch" type="xml">
+            <list action="action_open_record" type="object" create="0" edit="0" delete="0">
+                <field name="category"/>
+                <field name="reference"/>
+                <field name="partner_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_shop_work_todays_list" model="ir.actions.server">
+        <field name="name">Today's List</field>
+        <field name="model_id" ref="model_shop_work_todays_line"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_todays_list()</field>
+    </record>
+
+    <!-- Reports (spec 7.10): pivot views -->
+    <record id="view_shop_work_step_pivot" model="ir.ui.view">
+        <field name="name">shop.work.step.report.pivot</field>
+        <field name="model">shop.work.step</field>
+        <field name="arch" type="xml">
+            <pivot string="Average time per station">
+                <field name="station_id" type="row"/>
+                <field name="duration_hours" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_shop_work_order_late_pivot" model="ir.ui.view">
+        <field name="name">shop.work.order.late.pivot</field>
+        <field name="model">shop.work.order</field>
+        <field name="arch" type="xml">
+            <pivot string="Late orders per month">
+                <field name="pickup_datetime" interval="month" type="row"/>
+                <field name="was_late" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_shop_work_order_revisions_pivot" model="ir.ui.view">
+        <field name="name">shop.work.order.revisions.pivot</field>
+        <field name="model">shop.work.order</field>
+        <field name="arch" type="xml">
+            <pivot string="Design revisions">
+                <field name="pickup_datetime" interval="month" type="row"/>
+                <field name="revision_count" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_crm_lead_lost_pivot" model="ir.ui.view">
+        <field name="name">shop.work.lead.lost.pivot</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <pivot string="Lost reasons">
+                <field name="lost_reason_id" type="row"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_crm_lead_converted_pivot" model="ir.ui.view">
+        <field name="name">shop.work.lead.converted.pivot</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <pivot string="Cards converted to orders">
+                <field name="create_date" interval="month" type="row"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_shop_work_report_station" model="ir.actions.act_window">
+        <field name="name">Average Time per Station</field>
+        <field name="res_model">shop.work.step</field>
+        <field name="view_mode">pivot</field>
+        <field name="domain">[('state', '=', 'done')]</field>
+        <field name="view_id" ref="view_shop_work_step_pivot"/>
+    </record>
+    <record id="action_shop_work_report_late" model="ir.actions.act_window">
+        <field name="name">Late Orders per Month</field>
+        <field name="res_model">shop.work.order</field>
+        <field name="view_mode">pivot</field>
+        <field name="view_id" ref="view_shop_work_order_late_pivot"/>
+    </record>
+    <record id="action_shop_work_report_lost" model="ir.actions.act_window">
+        <field name="name">Lost Reasons</field>
+        <field name="res_model">crm.lead</field>
+        <field name="view_mode">pivot</field>
+        <field name="domain">[('lost_reason_id', '!=', False)]</field>
+        <!-- CRM archives lost cards, so the report must include archived records. -->
+        <field name="context">{'active_test': False}</field>
+        <field name="view_id" ref="view_crm_lead_lost_pivot"/>
+    </record>
+    <record id="action_shop_work_report_converted" model="ir.actions.act_window">
+        <field name="name">Cards Converted to Orders</field>
+        <field name="res_model">crm.lead</field>
+        <field name="view_mode">pivot</field>
+        <field name="domain">[('converted', '=', True)]</field>
+        <field name="view_id" ref="view_crm_lead_converted_pivot"/>
+    </record>
+    <record id="action_shop_work_report_revisions" model="ir.actions.act_window">
+        <field name="name">Design Revisions</field>
+        <field name="res_model">shop.work.order</field>
+        <field name="view_mode">pivot</field>
+        <field name="view_id" ref="view_shop_work_order_revisions_pivot"/>
+    </record>
+</odoo>

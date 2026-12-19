@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_shop_work_root" name="Work Orders" sequence="45"
+              web_icon="shop_work_order,static/description/icon.png"
+              groups="point_of_sale.group_pos_manager"/>
+
+    <menuitem id="menu_shop_work_orders" parent="menu_shop_work_root" name="Work Orders"
+              action="action_shop_work_order" sequence="10"/>
+    <menuitem id="menu_shop_work_todays" parent="menu_shop_work_root" name="Today's List"
+              action="action_shop_work_todays_list" sequence="20"/>
+
+    <menuitem id="menu_shop_work_reports" parent="menu_shop_work_root" name="Reports" sequence="30">
+        <menuitem id="menu_shop_work_report_station" name="Average Time per Station"
+                  action="action_shop_work_report_station" sequence="10"/>
+        <menuitem id="menu_shop_work_report_late" name="Late Orders per Month"
+                  action="action_shop_work_report_late" sequence="20"/>
+        <menuitem id="menu_shop_work_report_lost" name="Lost Reasons"
+                  action="action_shop_work_report_lost" sequence="30"/>
+        <menuitem id="menu_shop_work_report_converted" name="Cards Converted to Orders"
+                  action="action_shop_work_report_converted" sequence="40"/>
+        <menuitem id="menu_shop_work_report_revisions" name="Design Revisions"
+                  action="action_shop_work_report_revisions" sequence="50"/>
+    </menuitem>
+
+    <menuitem id="menu_shop_work_config" parent="menu_shop_work_root" name="Configuration" sequence="90">
+        <menuitem id="menu_shop_work_stations" name="Stations"
+                  action="action_shop_work_station" sequence="10"/>
+        <menuitem id="menu_shop_work_routes" name="Saved Routes"
+                  action="action_shop_work_route" sequence="20"/>
+        <menuitem id="menu_shop_work_devices" name="Devices"
+                  action="action_shop_work_device" sequence="30"/>
+        <menuitem id="menu_shop_work_locations" name="Ready-Shelf Locations"
+                  action="action_shop_work_location" sequence="40"/>
+        <menuitem id="menu_shop_work_settings" name="Settings"
+                  action="action_shop_work_settings" sequence="50"/>
+    </menuitem>
+</odoo>

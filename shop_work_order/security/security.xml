@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Work orders belong to the company that created them (spec 11). -->
+    <record id="shop_work_order_company_rule" model="ir.rule">
+        <field name="name">Shop work order: company</field>
+        <field name="model_id" ref="model_shop_work_order"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+</odoo>

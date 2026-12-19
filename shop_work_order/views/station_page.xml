@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Standalone station page (spec 7.8, 7.9, 10.8). No website layout and no web assets:
+        the page carries its own style and script, loads only Odoo's icon, and is rendered by the
+        controller in shop_work_order/controllers/station.py. Without the icon line the
+        browser asks for /favicon.ico, and Odoo builds a full 404 page for it.
+    -->
+    <template id="station_page" name="Shop work station page">
+        <html t-att-lang="lang" t-att-dir="dir">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <title t-esc="title"/>
+                <link rel="icon" href="/web/static/img/favicon.ico"/>
+                <style t-out="css"/>
+            </head>
+            <body t-att-data-token="token" t-att-data-display-only="display_only and '1' or '0'">
+                <div id="wo-start" class="wo-overlay">
+                    <button id="wo-start-btn" type="button" class="wo-big-button"
+                            t-att-data-label="title"/>
+                </div>
+                <div id="wo-banner-sound" class="wo-banner wo-banner-warn" hidden="hidden"></div>
+                <div id="wo-banner-connection" class="wo-banner wo-banner-warn" hidden="hidden"></div>
+                <div id="wo-stations" class="wo-stations"></div>
+                <main id="wo-main" class="wo-main"></main>
+                <script id="wo-strings" type="application/json" t-out="strings_json"/>
+                <script t-out="js"/>
+            </body>
+        </html>
+    </template>
+</odoo>

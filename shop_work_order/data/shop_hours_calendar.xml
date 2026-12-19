@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="shop_hours_calendar" model="resource.calendar">
+            <field name="name">Shop Hours</field>
+            <!-- Clear the default 40-hour week that Odoo adds to a new calendar. -->
+            <field name="attendance_ids" eval="[(5, 0, 0)]"/>
+        </record>
+
+        <record id="shop_hours_att_mon" model="resource.calendar.attendance">
+            <field name="name">Shop Hours Monday</field>
+            <field name="calendar_id" ref="shop_hours_calendar"/>
+            <field name="dayofweek">0</field>
+            <field name="hour_from">10</field>
+            <field name="hour_to">22</field>
+            <field name="day_period">morning</field>
+        </record>
+        <record id="shop_hours_att_tue" model="resource.calendar.attendance">
+            <field name="name">Shop Hours Tuesday</field>
+            <field name="calendar_id" ref="shop_hours_calendar"/>
+            <field name="dayofweek">1</field>
+            <field name="hour_from">10</field>
+            <field name="hour_to">22</field>
+            <field name="day_period">morning</field>
+        </record>
+        <record id="shop_hours_att_wed" model="resource.calendar.attendance">
+            <field name="name">Shop Hours Wednesday</field>
+            <field name="calendar_id" ref="shop_hours_calendar"/>
+            <field name="dayofweek">2</field>
+            <field name="hour_from">10</field>
+            <field name="hour_to">22</field>
+            <field name="day_period">morning</field>
+        </record>
+        <record id="shop_hours_att_thu" model="resource.calendar.attendance">
+            <field name="name">Shop Hours Thursday</field>
+            <field name="calendar_id" ref="shop_hours_calendar"/>
+            <field name="dayofweek">3</field>
+            <field name="hour_from">10</field>
+            <field name="hour_to">22</field>
+            <field name="day_period">morning</field>
+        </record>
+        <record id="shop_hours_att_fri" model="resource.calendar.attendance">
+            <field name="name">Shop Hours Friday</field>
+            <field name="calendar_id" ref="shop_hours_calendar"/>
+            <field name="dayofweek">4</field>
+            <field name="hour_from">10</field>
+            <field name="hour_to">22</field>
+            <field name="day_period">morning</field>
+        </record>
+        <record id="shop_hours_att_sat" model="resource.calendar.attendance">
+            <field name="name">Shop Hours Saturday</field>
+            <field name="calendar_id" ref="shop_hours_calendar"/>
+            <field name="dayofweek">5</field>
+            <field name="hour_from">10</field>
+            <field name="hour_to">22</field>
+            <field name="day_period">morning</field>
+        </record>
+        <record id="shop_hours_att_sun" model="resource.calendar.attendance">
+            <field name="name">Shop Hours Sunday</field>
+            <field name="calendar_id" ref="shop_hours_calendar"/>
+            <field name="dayofweek">6</field>
+            <field name="hour_from">10</field>
+            <field name="hour_to">22</field>
+            <field name="day_period">morning</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_delivery" xml:space="preserve">
+    <t t-name="shop_work_order.DeliveryOrdersPopup">
+        <Dialog title.translate="Which order is this delivery for?" size="'md'" contentClass="'wo-dialog'">
+            <div class="d-flex flex-column gap-2">
+                <div t-if="!props.orders.length" class="text-muted">No orders here.</div>
+                <label t-foreach="props.orders" t-as="order" t-key="order.id"
+                       class="wo-delivery-option btn btn-lg btn-outline-secondary text-start d-flex gap-3 align-items-center">
+                    <input type="checkbox" class="form-check-input m-0" t-model="state.chosen[order.id]"/>
+                    <span class="text-wrap" t-esc="describe(order)"/>
+                </label>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-att-disabled="!chosenIds.length" t-on-click="() => this.answer(chosenIds)">Confirm</button>
+                <button class="btn btn-secondary" t-on-click="() => this.answer([])">Separate order</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

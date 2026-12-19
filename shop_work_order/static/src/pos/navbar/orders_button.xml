@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_navbar" xml:space="preserve">
+    <t t-name="shop_work_order.OrdersButton">
+        <button class="btn btn-light btn-lg lh-lg shop-work-orders-button d-flex align-items-center gap-2 flex-shrink-0 text-nowrap"
+                t-att-class="{'wo-flash': woState.flash, 'active': hasPanel and woState.panelOpen}"
+                t-on-click="onClick">
+            <i class="fa fa-fw fa-lg fa-clipboard"/>
+            <span>Orders</span>
+            <span class="badge rounded-pill" t-att-class="count ? 'text-bg-danger' : 'text-bg-secondary'" t-esc="count"/>
+        </button>
+    </t>
+
+    <t t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('status-buttons')]/Dropdown" position="before">
+            <ShopWorkOrdersButton/>
+        </xpath>
+    </t>
+</templates>

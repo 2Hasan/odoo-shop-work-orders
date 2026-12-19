@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_copy_phone" xml:space="preserve">
+    <!-- The number reads left to right, also in Arabic; the text can be selected as well. -->
+    <t t-name="shop_work_order.CopyPhone">
+        <span class="d-inline-flex align-items-center gap-1 wo-copy-phone">
+            <span t-if="props.showNumber" dir="ltr" class="user-select-all" t-esc="props.phone"/>
+            <button type="button" class="btn btn-sm btn-light wo-copy-phone-button" aria-label="Copy number"
+                    title="Copy number" t-on-click="copy"><i class="fa fa-copy"/></button>
+        </span>
+    </t>
+</templates>

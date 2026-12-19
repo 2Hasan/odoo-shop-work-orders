@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_ticket" xml:space="preserve">
+    <t t-name="shop_work_order.WorkTicket">
+        <div class="wo-ticket p-2" style="width: 280px; font-family: monospace;">
+            <div class="text-center" style="font-size: 28px; font-weight: 800;"><t t-esc="props.data.number"/></div>
+            <div class="text-center">Version <t t-esc="props.data.version"/></div>
+            <div t-if="props.data.is_sample" class="wo-ticket-mark">SAMPLE</div>
+            <div t-if="props.data.urgent" class="wo-ticket-mark">URGENT</div>
+            <t t-if="pickup" t-call="shop_work_order.PickupBox"/>
+            <hr/>
+            <t t-foreach="props.data.items" t-as="item" t-key="item_index">
+                <div class="fw-bold"><t t-esc="item.name"/> × <t t-esc="item.qty"/></div>
+                <div t-foreach="routesOf(item)" t-as="line" t-key="line_index" t-esc="line"/>
+                <div t-if="item.file_path">File: <t t-esc="item.file_path"/></div>
+                <div t-foreach="stepFiles(item)" t-as="step" t-key="step_index"><t t-esc="step.station"/>: <t t-esc="step.file_path"/></div>
+            </t>
+            <hr/>
+            <div t-if="props.data.note">Note: <t t-esc="props.data.note"/></div>
+        </div>
+    </t>
+</templates>

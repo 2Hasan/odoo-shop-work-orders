@@ -1,0 +1,25 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_shop_work_station_system,shop.work.station system,model_shop_work_station,base.group_system,1,1,1,1
+access_shop_work_route_system,shop.work.route system,model_shop_work_route,base.group_system,1,1,1,1
+access_shop_work_route_line_system,shop.work.route.line system,model_shop_work_route_line,base.group_system,1,1,1,1
+access_shop_work_device_system,shop.work.device system,model_shop_work_device,base.group_system,1,1,1,1
+access_shop_work_location_system,shop.work.location system,model_shop_work_location,base.group_system,1,1,1,1
+access_shop_work_order_system,shop.work.order system,model_shop_work_order,base.group_system,1,1,1,1
+access_shop_work_item_system,shop.work.item system,model_shop_work_item,base.group_system,1,1,1,1
+access_shop_work_step_system,shop.work.step system,model_shop_work_step,base.group_system,1,1,1,1
+access_shop_work_delivery_link_system,shop.work.delivery.link system,model_shop_work_delivery_link,base.group_system,1,1,1,1
+access_shop_work_handover_system,shop.work.handover system,model_shop_work_handover,base.group_system,1,1,1,1
+access_shop_work_station_manager,shop.work.station manager,model_shop_work_station,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_route_manager,shop.work.route manager,model_shop_work_route,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_route_line_manager,shop.work.route.line manager,model_shop_work_route_line,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_device_manager,shop.work.device manager,model_shop_work_device,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_location_manager,shop.work.location manager,model_shop_work_location,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_order_manager,shop.work.order manager,model_shop_work_order,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_item_manager,shop.work.item manager,model_shop_work_item,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_step_manager,shop.work.step manager,model_shop_work_step,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_delivery_link_manager,shop.work.delivery.link manager,model_shop_work_delivery_link,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_handover_manager,shop.work.handover manager,model_shop_work_handover,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_order_sales,shop.work.order sales,model_shop_work_order,sales_team.group_sale_salesman,1,0,1,0
+access_shop_work_create_wizard_user,shop.work.create.wizard user,model_shop_work_create_wizard,base.group_user,1,1,1,1
+access_shop_work_todays_line_manager,shop.work.todays.line manager,model_shop_work_todays_line,point_of_sale.group_pos_manager,1,1,1,1
+access_shop_work_order_invoice,shop.work.order invoice,model_shop_work_order,account.group_account_invoice,1,0,1,0

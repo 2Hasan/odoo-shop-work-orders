@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_buttons" xml:space="preserve">
+    <t t-name="shop_work_order.OrderButtons">
+        <div class="wo-order-buttons">
+            <button class="btn btn-lg wo-work-order-button" t-att-class="isRequested ? 'btn-warning' : 'btn-light'" t-on-click="openWorkOrder">
+                <i class="fa fa-fw fa-wrench"/> <t t-esc="label"/>
+            </button>
+            <button class="btn btn-lg btn-light wo-followup-button" t-on-click="openFollowup">
+                <i class="fa fa-fw fa-phone"/> Follow-up
+            </button>
+        </div>
+    </t>
+
+    <!-- Small screens: the same buttons inside the Actions dialog. The product screen shows them on the others. -->
+    <t t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('control-buttons-modal')]" position="inside">
+            <OrderButtons t-if="ui.isSmall"/>
+        </xpath>
+    </t>
+</templates>

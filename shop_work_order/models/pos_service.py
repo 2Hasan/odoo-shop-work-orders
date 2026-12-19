@@ -1,0 +1,710 @@
+# Part of the shop_work_order module. See work-orders-module-spec.md.
+import re
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError
+from odoo.tools import html2plaintext
+
+ARABIC_INDIC_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')  # decision D7
+QUICK_OFFSETS = {
+    'in_1h': timedelta(hours=1),
+    'in_2h': timedelta(hours=2),
+    'in_3h': timedelta(hours=3),
+    'in_3d': timedelta(days=3),
+}
+QUICK_DAYS = {'tomorrow_10': 1, 'day_after_10': 2}
+# A whole number without its country code has 7 to 10 digits (decision D13).
+LOCAL_DIGITS_MIN = 7
+LOCAL_DIGITS_MAX = 10
+
+
+class ShopWorkPos(models.AbstractModel):
+    """Every method the POS calls. Each checks the POS group, then uses sudo() (decision D9)."""
+    _name = 'shop.work.pos'
+    _description = 'Shop Work Order POS service'
+
+    # ----- helpers --------------------------------------------------------
+
+    @api.model
+    def _check_pos_user(self):
+        if not self.env.user.has_group('point_of_sale.group_pos_user'):
+            raise AccessError(_("Only point of sale users can use this."))
+
+    @api.model
+    def _dt(self, value):
+        return fields.Datetime.to_datetime(value) if value else False
+
+    @api.model
+    def _normalize_phone(self, raw):
+        return re.sub(r'\D', '', (raw or '').translate(ARABIC_INDIC_DIGITS))
+
+    @api.model
+    def _shop_country_code(self):
+        """The country code of the company's country, for example '973'; '' without a country."""
+        return str(self.env.company.sudo().country_id.phone_code or '')
+
+    @api.model
+    def _local_number(self, digits):
+        """The number as dialled inside the country, without the 00, the shop's country code or the 0
+        before it (decision D13). False when too short to be a whole number, as in a partial search."""
+        number = digits.removeprefix('00')
+        code = self._shop_country_code()
+        # Some local numbers start like the code (965 12345 in Kuwait), so the rest must be a whole number.
+        if code and number.startswith(code) and len(number) - len(code) >= LOCAL_DIGITS_MIN:
+            number = number.removeprefix(code)
+        number = number.removeprefix('0')
+        return number if len(number) >= LOCAL_DIGITS_MIN else False
+
+    @api.model
+    def _number_to_save(self, raw):
+        """The typed number with its country code: '+97333445566' (decision D13)."""
+        digits = self._normalize_phone(raw)
+        number = digits.removeprefix('00')
+        code = self._shop_country_code()
+        international = number != digits or '+' in raw
+        if international and not (code and number.startswith(code)):
+            return '+' + number  # another country
+        local = self._local_number(digits)
+        if code and local and len(local) <= LOCAL_DIGITS_MAX:
+            return '+' + code + local
+        return digits
+
+    @api.model
+    def _shop_local(self, dt_utc):
+        calendar = self.env['shop.work.shop.hours']._shop_calendar()
+        return dt_utc.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(calendar.tz or 'UTC'))
+
+    @api.model
+    def _clock(self, local):
+        """A shop-local time on the 12-hour clock: "3:00 PM", in Arabic "3:00 م" (the shop's request of
+        19/12/2026). Latin digits, as everywhere in the module (spec 15.1)."""
+        suffix = self.env._("AM") if local.hour < 12 else self.env._("PM")
+        return '%d:%02d %s' % (local.hour % 12 or 12, local.minute, suffix)
+
+    @api.model
+    def _day_clock(self, dt_utc):
+        """A UTC time as the shop reads it: "20/12 3:00 PM"."""
+        local = self._shop_local(dt_utc)
+        return '%s %s' % (local.strftime('%d/%m'), self._clock(local))
+
+    @api.model
+    def _local_day_bounds(self, day):
+        """UTC naive (start, end) of a shop-local calendar day."""
+        calendar = self.env['shop.work.shop.hours']._shop_calendar()
+        zone = ZoneInfo(calendar.tz or 'UTC')
+        start = datetime.combine(day, time(0, 0), tzinfo=zone)
+        end = start + timedelta(days=1)
+        return (start.astimezone(timezone.utc).replace(tzinfo=None),
+                end.astimezone(timezone.utc).replace(tzinfo=None))
+
+    @api.model
+    def _partners_by_digits(self, digits, partial=False):
+        """Customers with this number, whatever its formatting and with or without the country code
+        (spec 7.2, 7.3). The number is the phone, the mobile, or a name that is only a number."""
+        local = self._local_number(digits)
+        if partial:
+            patterns = ['%%%s%%' % (local or digits)]
+        else:
+            patterns = [digits]
+            if local:
+                code = self._shop_country_code()
+                patterns += [start + local for start in ('', '0', '00', code, '00' + code, code + '0')]
+        Partner = self.env['res.partner'].sudo()
+        Partner.flush_model(['name', 'phone', 'mobile', 'active', 'company_id'])
+        self.env.cr.execute(r"""
+            SELECT id FROM (
+                SELECT id,
+                       regexp_replace(COALESCE(phone, ''), '\D', '', 'g') LIKE ANY(%(patterns)s)
+                       OR regexp_replace(COALESCE(mobile, ''), '\D', '', 'g') LIKE ANY(%(patterns)s) AS by_phone,
+                       COALESCE(name, '') !~ '[^0-9+(). -]'
+                       AND regexp_replace(COALESCE(name, ''), '\D', '', 'g') LIKE ANY(%(patterns)s) AS by_name
+                  FROM res_partner
+                 WHERE active
+                   AND (company_id IS NULL OR company_id = ANY(%(companies)s))
+            ) AS numbers
+             WHERE by_phone OR by_name
+             ORDER BY by_phone DESC, id
+        """, {
+            'patterns': patterns,
+            'companies': self.env.companies.ids,
+        })
+        return Partner.browse(row[0] for row in self.env.cr.fetchall())
+
+    @api.model
+    def _companies(self):
+        """The lists read with sudo(), which skips the company rule of work orders (spec 11)."""
+        return [('company_id', 'in', self.env.companies.ids)]
+
+    @api.model
+    def _ordered_steps(self, item):
+        return item.step_ids.sorted(lambda s: (s.route, s.group, s.sequence, s.id))
+
+    @api.model
+    def _utc_string(self, value):
+        return fields.Datetime.to_string(value) if value else False
+
+    @api.model
+    def _card(self, order):
+        return {
+            'id': order.id,
+            'name': order.name,
+            'partner': order.partner_id.name or False,
+            'phone': order.phone or False,
+            'state': order.state,
+            'urgency': order.urgency,
+            'urgent': order.urgent,
+            'is_sample': order.is_sample,
+            'is_delivery': order.is_delivery,
+            'pickup': self._utc_string(order.pickup_datetime),
+            'has_problem': order.has_problem,
+            'location': order.location_id.name or False,
+            'location_id': order.location_id.id or False,
+            'contacted_at': self._utc_string(order.contacted_at),
+            'delivery_at': self._utc_string(order.delivery_datetime),
+            'delivery_out_at': self._utc_string(order.delivery_out_at),
+            'amount_due': order.pay_later_amount,
+            'on_account': bool(order.partner_id.wo_pays_on_account
+                               or order.partner_id.commercial_partner_id.wo_pays_on_account),
+            'items': [{
+                'name': item.name,
+                'qty': item.qty,
+                'picked_up': bool(item.picked_up_at),
+                # Where the item is now: only useful while the workshop has it.
+                'steps': [{'station': step.station_id.name, 'state': step.state}
+                          for step in self._ordered_steps(item)] if order.state == 'workshop' else [],
+            } for item in order.item_ids],
+        }
+
+    # ----- customers and follow-ups (spec 7.2) ----------------------------
+
+    @api.model
+    def wo_find_or_create_customer(self, phone_raw):
+        self._check_pos_user()
+        digits = self._normalize_phone(phone_raw)
+        if not digits:
+            raise UserError(_("Enter a phone number."))
+        Partner = self.env['res.partner'].sudo()
+        partner = self._partners_by_digits(digits)[:1]
+        if not partner:
+            number = self._number_to_save(phone_raw)
+            partner = Partner.create({'name': number, 'phone': number})
+        return {'id': partner.id, 'name': partner.name, 'phone': partner.phone or partner.mobile}
+
+    @api.model
+    def wo_open_card_for_partner(self, partner_id):
+        self._check_pos_user()
+        lead = self.env['crm.lead'].sudo().search([
+            ('partner_id', '=', partner_id),
+            ('type', '=', 'opportunity'),
+            ('stage_id.is_won', '=', False),
+            ('lost_reason_id', '=', False),
+        ], limit=1)
+        return lead.id or False
+
+    @api.model
+    def wo_create_followup(self, partner_id, phone, summary, next_at, waiting_on):
+        self._check_pos_user()
+        Lead = self.env['crm.lead'].sudo()
+        next_at = self._dt(next_at)
+        lead_id = self.wo_open_card_for_partner(partner_id)
+        if lead_id:
+            lead = Lead.browse(lead_id)
+            lead._wo_add_summary(summary, next_at, waiting_on)
+        else:
+            partner = self.env['res.partner'].sudo().browse(partner_id)
+            lead = Lead._wo_create(partner, summary, next_at, waiting_on)
+        return lead.id
+
+    @api.model
+    def wo_card_no_reply(self, lead_id, next_at, note=False):
+        self._check_pos_user()
+        return self.env['crm.lead'].sudo().browse(lead_id)._wo_no_reply(self._dt(next_at), note)
+
+    @api.model
+    def wo_card_close(self, lead_id, lost_reason_id):
+        self._check_pos_user()
+        self.env['crm.lead'].sudo().browse(lead_id).action_set_lost(lost_reason_id=lost_reason_id)
+        return True
+
+    @api.model
+    def wo_card_close_no_reply(self, lead_id):
+        """Close a card with the 'No reply' reason, after the suggestion (spec 7.2, criterion 10)."""
+        reason = self.env.ref('shop_work_order.lost_reason_no_reply', raise_if_not_found=False)
+        return self.wo_card_close(lead_id, reason.id if reason else False)
+
+    @api.model
+    def wo_sample_work_order(self, lead_id, pickup_datetime, note, urgent=False):
+        """Sample work order: no POS order; the card's summary arrives in the note (spec 7.2)."""
+        self._check_pos_user()
+        lead = self.env['crm.lead'].sudo().browse(lead_id)
+        order = self.env['shop.work.order'].sudo().create({
+            'partner_id': lead.partner_id.id,
+            'pickup_datetime': self._dt(pickup_datetime),
+            'note': note,
+            'urgent': urgent,
+            'lead_id': lead.id,
+            'is_sample': True,
+            'company_id': lead.company_id.id,
+        })
+        return order.id
+
+    @api.model
+    def wo_quick_time(self, preset):
+        """Quick buttons (spec 7.1, 9.1). The time is a UTC string inside shop hours. "moved" says that the
+        shop is closed at the time asked for, so this is its next opening."""
+        self._check_pos_user()
+        now = self.env['shop.work.order']._now()
+        if preset in QUICK_OFFSETS:
+            target = now + QUICK_OFFSETS[preset]
+        elif preset in QUICK_DAYS:
+            local = self._shop_local(now) + timedelta(days=QUICK_DAYS[preset])
+            local = local.replace(hour=10, minute=0, second=0, microsecond=0)
+            target = local.astimezone(timezone.utc).replace(tzinfo=None)
+        else:
+            raise UserError(_("Unknown time option."))
+        result = self.env['shop.work.shop.hours']._next_open_time(target)
+        return {'time': fields.Datetime.to_string(result), 'moved': result != target}
+
+    @api.model
+    def wo_is_open(self, value):
+        """Is the shop open at this UTC time? A manual time outside hours shows a warning (spec 9.1)."""
+        self._check_pos_user()
+        return self.env['shop.work.shop.hours']._is_open(self._dt(value))
+
+    @api.model
+    def wo_due_count(self, day):
+        """Open orders with a pickup on that shop-local day (spec 7.1)."""
+        self._check_pos_user()
+        start, end = self._local_day_bounds(fields.Date.to_date(day))
+        return self.env['shop.work.order'].sudo().search_count(self._companies() + [
+            ('pickup_datetime', '>=', start),
+            ('pickup_datetime', '<', end),
+            ('state', 'not in', ['done', 'cancel']),
+        ])
+
+    @api.model
+    def wo_search(self, query):
+        self._check_pos_user()
+        text = (query or '').strip()
+        digits = self._normalize_phone(text)
+        if not text:
+            return []
+        domain = ['|', ('name', 'ilike', text), ('partner_id.name', 'ilike', text)]
+        if digits:
+            domain = ['|', ('partner_id', 'in', self._partners_by_digits(digits, partial=True).ids)] + domain
+        orders = self.env['shop.work.order'].sudo().search(self._companies() + domain, limit=20)
+        return [self._card(order) for order in orders]
+
+    @api.model
+    def wo_orders_summary(self):
+        """Counts and cards for the Orders screen (spec 7.3)."""
+        self._check_pos_user()
+        WO = self.env['shop.work.order'].sudo()
+        alerts = self.env['shop.work.alerts']._compute()
+        open_orders = WO.search(self._companies() + [('state', 'not in', ['done', 'cancel'])],
+                                order='urgent desc, pickup_datetime, id', limit=300)
+        tabs = {state: [] for state in ('design', 'approval', 'workshop', 'ready', 'delivery')}
+        for order in open_orders:
+            # A ready delivery order waits for its delivery, not on the shelf: its own tab (the shop's
+            # request of 19/12/2026). Before that it stays in its stage, for the designer and the workshop.
+            tab = 'delivery' if order.state == 'ready' and order.is_delivery else order.state
+            tabs[tab].append(self._card(order))
+        leads = self.env['crm.lead'].sudo().search([
+            ('type', '=', 'opportunity'),
+            ('stage_id.is_won', '=', False),
+            ('waiting_on', '!=', False),
+            ('company_id', 'in', [False, *self.env.companies.ids]),
+        ])
+        followups = []
+        for lead in sorted(leads, key=lambda l: (l.waiting_on != 'us', l.next_followup_at or datetime.max)):
+            notes = lead.message_ids.filtered(lambda m: m.message_type == 'comment' and m.body)
+            summaries = [html2plaintext(body) for body in notes.sorted('id', reverse=True)[:3].mapped('body')]
+            followups.append({
+                'id': lead.id,
+                'name': lead.name,
+                'partner': lead.partner_id.name or False,
+                'partner_id': lead.partner_id.id or False,
+                'phone': lead.partner_id.phone or lead.partner_id.mobile or False,
+                'waiting_on': lead.waiting_on,
+                'next_followup_at': fields.Datetime.to_string(lead.next_followup_at) if lead.next_followup_at else False,
+                'no_reply_count': lead.no_reply_count,
+                'summaries': summaries,
+                'last_summary': lead.last_summary or '',
+            })
+        return {
+            'count': len(alerts),
+            'alerts': [{k: (fields.Datetime.to_string(v) if isinstance(v, datetime) else v)
+                        for k, v in alert.items()} for alert in alerts],
+            'tabs': tabs,
+            'followups': followups,
+        }
+
+    # ----- handover (spec 7.5) -------------------------------------------
+
+    @api.model
+    def wo_handover_due(self, config_id):
+        self._check_pos_user()
+        local = self._shop_local(self.env['shop.work.order']._now())
+        marked = self.env['shop.work.handover'].sudo().search([
+            ('config_id', '=', config_id), ('day', '=', local.date()),
+        ]).mapped('time_str')
+        due = []
+        for due_time in self.env['shop.work.config']._handover_times():
+            label = due_time.strftime('%H:%M')
+            if local.time() >= due_time and label not in marked:
+                due.append(label)
+        return due
+
+    @api.model
+    def wo_handover_mark(self, config_id, time_str):
+        self._check_pos_user()
+        local = self._shop_local(self.env['shop.work.order']._now())
+        self.env['shop.work.handover'].sudo().create({
+            'config_id': config_id, 'day': local.date(), 'time_str': time_str,
+        })
+        return True
+
+    # ----- order actions dispatched from the POS (spec 7.4) ---------------
+
+    @api.model
+    def wo_pos_action(self, order_id, action, payload=None):
+        self._check_pos_user()
+        payload = payload or {}
+        WO = self.env['shop.work.order'].sudo()
+        order = WO.browse(order_id).exists()
+        if not order:
+            raise UserError(_("This work order no longer exists."))
+        Step = self.env['shop.work.step'].sudo()
+
+        def step_of_order():
+            step = Step.browse(payload['step_id']).exists()
+            if not step or step.work_order_id != order:
+                raise UserError(_("This step does not belong to the work order."))
+            return step
+
+        actions = {
+            'sent_to_customer': lambda: order.action_sent_to_customer(self._dt(payload.get('followup_at'))),
+            'changes_requested': lambda: order.action_changes_requested(payload.get('note', '')),
+            'customer_approved': lambda: order.action_customer_approved(),
+            'set_approval_followup': lambda: order.action_set_approval_followup(self._dt(payload['followup_at'])),
+            'previously_approved': lambda: order.action_previously_approved(WO.browse(payload['source_id'])),
+            'set_location': lambda: order.action_set_location(
+                self.env['shop.work.location'].sudo().browse(payload['location_id'])),
+            'contacted': lambda: order.action_contacted(),
+            'picked_up': lambda: order.action_picked_up(),
+            'schedule_delivery': lambda: order.action_schedule_delivery(self._dt(payload['delivery_datetime'])),
+            'out_for_delivery': lambda: order.action_out_for_delivery(),
+            'partial_pickup': lambda: order.action_partial_pickup(payload.get('item_ids') or []),
+            'delivered': lambda: order.action_delivered(),
+            'returned': lambda: order.action_returned(),
+            'set_urgent': lambda: order.write({'urgent': bool(payload.get('urgent'))}),
+            'set_pickup': lambda: order.write({'pickup_datetime': self._dt(payload['pickup_datetime'])}),
+            'cancel': lambda: order.action_cancel(),
+            'step_done': lambda: step_of_order().action_done(),
+            'step_undo': lambda: step_of_order().action_undo(),
+            'step_problem': lambda: step_of_order().action_problem(payload.get('reason', '')),
+            'step_retry': lambda: step_of_order().action_retry(),
+            'return_to_design': lambda: order.action_return_to_design(),
+            'send_to_workshop': lambda: order.action_send_to_workshop(),
+        }
+        if action not in actions:
+            raise UserError(_("Unknown action: %s") % action)
+        actions[action]()
+        return True
+
+    # ----- saved routes (spec 7.4) ----------------------------------------
+
+    @api.model
+    def wo_routes_list(self):
+        self._check_pos_user()
+        routes = self.env['shop.work.route'].sudo().search([])
+        return [{
+            'id': route.id,
+            'name': route.name,
+            'lines': [{'station_id': line.station_id.id, 'group': line.group} for line in route.line_ids],
+        } for route in routes]
+
+    @api.model
+    def wo_route_save(self, name, lines):
+        self._check_pos_user()
+        route = self.env['shop.work.route'].sudo().create({
+            'name': name,
+            'line_ids': [(0, 0, {'station_id': line['station_id'], 'group': line['group']}) for line in lines],
+        })
+        return route.id
+
+    # ----- tickets (spec 7.6) ---------------------------------------------
+
+    @api.model
+    def wo_ticket_data(self, order_id):
+        self._check_pos_user()
+        order = self.env['shop.work.order'].sudo().browse(order_id)
+        return {
+            'number': order.name,
+            'version': order.ticket_version,
+            'pickup': fields.Datetime.to_string(order.pickup_datetime) if order.pickup_datetime else False,
+            'urgent': order.urgent,
+            'is_sample': order.is_sample,
+            # No phone: the workshop does not need the customer's number (the shop's decision, 19/12/2026).
+            'note': order.note or False,
+            'items': [{
+                'name': item.name,
+                'qty': item.qty,
+                'file_path': item.file_path or order.file_path or False,
+                'steps': [{
+                    'station': step.station_id.name,
+                    'route': step.route,
+                    'group': step.group,
+                    'file_path': step.file_path or False,
+                } for step in self._ordered_steps(item)],
+            } for item in order.item_ids if item.step_ids],  # an item with no station is not workshop work
+        }
+
+    # ----- delivery receipts (spec 7.1) -----------------------------------
+
+    @api.model
+    def wo_delivery_candidates(self, order_id):
+        self._check_pos_user()
+        candidates = self.env['pos.order'].sudo().browse(order_id)._wo_open_orders_for_delivery()
+        return [self._card(wo) for wo in candidates]
+
+    @api.model
+    def wo_delivery_apply(self, order_id, work_order_ids=None, separate=False):
+        self._check_pos_user()
+        receipt = self.env['pos.order'].sudo().browse(order_id)
+        Link = self.env['shop.work.delivery.link'].sudo()
+        link = Link.search([('pos_order_id', '=', receipt.id)], limit=1)
+        candidates = receipt._wo_open_orders_for_delivery()
+        selected = candidates.filtered(lambda wo: wo.id in (work_order_ids or []))
+        if selected and not separate:
+            selected.write({'is_delivery': True})
+            values = {'state': 'done', 'work_order_ids': [(6, 0, selected.ids)]}
+            if link:
+                link.write(values)
+            else:
+                Link.create(dict(values, pos_order_id=receipt.id, partner_id=receipt.partner_id.id))
+            receipt.wo_delivery_processed = True
+        else:
+            receipt._wo_create_delivery_only()
+            if link:
+                link.write({'state': 'done'})
+            else:
+                Link.create({'pos_order_id': receipt.id, 'partner_id': receipt.partner_id.id, 'state': 'done'})
+        return True
+
+    @api.model
+    def wo_delivery_defer(self, order_id):
+        self._check_pos_user()
+        self.env['pos.order'].sudo().browse(order_id)._wo_defer_delivery()
+        return True
+
+    # ----- POS settings and the route builder (spec 7.1, 7.4) --------------
+
+    @api.model
+    def wo_config(self):
+        self._check_pos_user()
+        delivery = self.env['pos.order']._wo_delivery_product_id()
+        return {
+            'delivery_product_id': delivery or False,
+            'reminder_categ_ids': self.env['shop.work.config']._reminder_categ_ids().ids,
+            'handover_times': [t.strftime('%H:%M') for t in self.env['shop.work.config']._handover_times()],
+        }
+
+    @api.model
+    def wo_save_items(self, order_id, items, file_path=False):
+        """Replace the items and steps of an order still in design or approval (spec 7.4).
+
+        items: [{'id' (existing item), 'name', 'qty', 'product_id' (optional), 'file_path' (optional),
+                 'steps': [{'station_id', 'route', 'group', 'file_path' (optional)}]}]
+        Items and steps may also carry the picture of their path: 'preview_image' (a new picture, base64),
+        'image_from_item' (the item's picture) or 'image_from_step' (the picture of a step before this save).
+        Without one of them the record has no picture. Pictures already saved are not sent again.
+        Existing items are updated in place, so finished steps survive a Return to Design (spec 6.1).
+        An item that came from the receipt keeps the name and quantity it was sold with (the shop's request
+        of 19/12/2026): what the dialog sends for them is ignored. Merging and splitting are gone with it.
+        """
+        self._check_pos_user()
+        order = self.env['shop.work.order'].sudo().browse(order_id).exists()
+        if not order or order.state not in ('design', 'approval'):
+            raise UserError(_("Items can be changed only before the order is sent to the workshop."))
+        Item = self.env['shop.work.item'].sudo()
+        before = order.item_ids
+        sold = any(item._from_receipt() for item in before)
+        kept = Item
+        order.file_path = file_path or False
+        for index, values in enumerate(items or [], start=1):
+            item_values = {
+                'work_order_id': order.id,
+                'sequence': index * 10,
+                'name': values.get('name') or _("Item"),
+                'qty': values.get('qty') or 1.0,
+                'product_id': values.get('product_id') or False,
+                'file_path': values.get('file_path') or False,
+            }
+            item = before.filtered(lambda i, item_id=values.get('id'): i.id == item_id)
+            image_of = self._previews_before(item)
+            item_values['preview_image'] = image_of(values)
+            if item:
+                if item._from_receipt():
+                    for name in ('name', 'qty', 'product_id'):
+                        item_values.pop(name)
+                item.write(item_values)
+            elif sold:
+                raise UserError(_("Items are added by hand only on an order without a receipt, such as a sample."))
+            else:
+                item = Item.create(item_values)
+            self._save_steps(item, values.get('steps') or [], image_of)
+            kept |= item
+        removed = before - kept
+        if any(item._from_receipt() for item in removed):
+            raise UserError(_("An item sold on the receipt cannot be deleted. Give it no station if the "
+                              "workshop has nothing to do for it."))
+        removed.step_ids.unlink()  # refuses finished steps (spec 9.5)
+        removed.unlink()
+        return order.id
+
+    @api.model
+    def wo_save_and_send(self, order_id, items, file_path=False):
+        """Save the items and send the order in one transaction, so a refusal changes nothing (spec 6.1)."""
+        self.wo_save_items(order_id, items, file_path)
+        return self.env['shop.work.order'].sudo().browse(order_id).action_send_to_workshop()
+
+    @api.model
+    def _previews_before(self, item):
+        """The pictures of an item and its steps as they are before a save, and the function that gives the
+        picture one record of the payload asks for (see wo_save_items)."""
+        item_image = item.preview_image if item and item.with_context(bin_size=True).preview_image else False
+        step_images = {step.id: step.preview_image for step in item.step_ids
+                       if step.with_context(bin_size=True).preview_image}
+
+        def image_of(values):
+            if values.get('preview_image'):
+                return values['preview_image']
+            if values.get('image_from_item'):
+                return item_image
+            return step_images.get(values.get('image_from_step')) or False
+        return image_of
+
+    @api.model
+    def _save_steps(self, item, steps, image_of=lambda values: values.get('preview_image') or False):
+        """Set the routes of one item. Finished steps keep their record and their times."""
+        Step = self.env['shop.work.step'].sudo()
+        done = item.step_ids.filtered(lambda s: s.state == 'done')
+        (item.step_ids - done).unlink()
+        for index, values in enumerate(steps, start=1):
+            position = {
+                'route': values.get('route') or 1,
+                'group': values.get('group') or 1,
+                'sequence': index * 10,
+                'file_path': values.get('file_path') or False,
+                'preview_image': image_of(values),
+            }
+            finished = done.filtered(lambda s, station=values['station_id'], route=position['route']:
+                                     s.station_id.id == station and s.route == route)[:1]
+            if finished:
+                finished.write(position)
+                done -= finished
+            else:
+                Step.create(dict(position, item_id=item.id, station_id=values['station_id']))
+        if done:
+            raise UserError(_("A finished step cannot be deleted."))
+
+    @api.model
+    def wo_order_detail(self, order_id):
+        """Everything the details screen needs for one order (spec 7.4)."""
+        self._check_pos_user()
+        order = self.env['shop.work.order'].sudo().browse(order_id).exists()
+        if not order:
+            raise UserError(_("This work order no longer exists."))
+        return {
+            'card': self._card(order),
+            'note': order.note or False,
+            'file_path': order.file_path or False,
+            'revision_count': order.revision_count,
+            'ticket_version': order.ticket_version,
+            # What the designer must read (the shop's request of 19/12/2026): the last change request while
+            # the order is back in design, and everything written on the order.
+            'change_request': {
+                'note': order.change_request or '',
+                'when': self._day_clock(order.change_request_at),
+                'author': order.change_request_user_id.name or '',
+            } if order.state == 'design' and order.change_request_at else False,
+            'notes': self._notes(order),
+            # A part first (the shop's request of 19/12/2026): the finished items not handed over yet.
+            'partial_items': [{'id': item.id, 'name': item.name, 'qty': item.qty}
+                              for item in order._partial_items()],
+            # What the customer must pay before the order leaves; 0 when nothing, or paid on account.
+            'owed': order._customer_owes() if order.state == 'ready' else 0,
+            # The send dialog opens after the customer's approval, now or earlier (spec 7.4).
+            'can_send': bool((order.state in ('design', 'approval') and order.approved_at)
+                             or (order.state == 'design' and order.pre_approved_from_id)),
+            'items': [{
+                'id': item.id,
+                'name': item.name,
+                'qty': item.qty,
+                'product_id': item.product_id.id or False,
+                'file_path': item.file_path or False,
+                'image_thumb': self._thumb(item),
+                'locked': item._from_receipt(),
+                'picked_up': '%s · %s' % (self._day_clock(item.picked_up_at), item.picked_up_by.name or '')
+                if item.picked_up_at else False,
+                'steps': [{
+                    'id': step.id,
+                    'station_id': step.station_id.id,
+                    'station': step.station_id.name,
+                    'route': step.route,
+                    'group': step.group,
+                    'file_path': step.file_path or False,
+                    'image_thumb': self._thumb(step),
+                    'state': step.state,
+                    'problem_reason': step.problem_reason or False,
+                } for step in self._ordered_steps(item)],
+            } for item in order.item_ids],
+            'stations': [{'id': s.id, 'name': s.name, 'color': s.color, 'requires_file': s.requires_file}
+                         for s in self.env['shop.work.station'].sudo().search([('active', '=', True)])],
+            'locations': [{'id': loc.id, 'name': loc.name}
+                          for loc in self.env['shop.work.location'].sudo().search([('active', '=', True)])],
+        }
+
+    @api.model
+    def _thumb(self, record):
+        """The small picture of an item or a step, base64, for the send dialog; False without one."""
+        thumb = record.preview_image_256
+        return thumb.decode() if isinstance(thumb, bytes) else (thumb or False)
+
+    @api.model
+    def _notes(self, order):
+        """Everything people wrote on the order, the newest first: change requests and the notes and messages of
+        the backend. Odoo's own lines ("created", changes of a field) are left out."""
+        messages = self.env['mail.message'].sudo().search([
+            ('model', '=', 'shop.work.order'), ('res_id', '=', order.id),
+            ('message_type', '=', 'comment'),
+        ], order='date desc, id desc', limit=50)
+        notes = []
+        for message in messages:
+            text = html2plaintext(message.body or '').strip()
+            if text:
+                notes.append({
+                    'text': text,
+                    'when': self._day_clock(message.date),
+                    'author': message.author_id.name or '',
+                })
+        return notes
+
+    @api.model
+    def wo_card_won(self, lead_id):
+        """Close a follow-up card as won (spec 7.1, criterion 13)."""
+        self._check_pos_user()
+        lead = self.env['crm.lead'].sudo().browse(lead_id).exists()
+        if lead:
+            lead.action_set_won()
+        return True
+
+    @api.model
+    def wo_lost_reasons(self):
+        """Lost reasons for closing a follow-up card (spec 5.5, 7.2)."""
+        self._check_pos_user()
+        return [{'id': reason.id, 'name': reason.name}
+                for reason in self.env['crm.lost.reason'].sudo().search([])]

@@ -1,0 +1,70 @@
+/* Station page styles (spec 7.8, 7.9, 15.1). System fonts only; no external files (spec 10.14). */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: #f4f4f2; color: #1d1d1b; }
+body { min-height: 100vh; }
+
+.wo-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1d1d1b; z-index: 10; }
+.wo-big-button { font-size: 28px; min-height: 84px; min-width: 200px; padding: 16px 28px; border: 0; border-radius: 12px; background: #0a7d3c; color: #fff; cursor: pointer; }
+
+.wo-banner { padding: 14px 18px; font-size: 20px; font-weight: 600; text-align: center; cursor: pointer; }
+.wo-banner-warn { background: #c0392b; color: #fff; }
+.wo-banner[hidden] { display: none; }
+
+.wo-stations { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; background: #e6e6e2; }
+.wo-station { flex: 1 1 140px; min-height: 84px; border-radius: 12px; padding: 10px 14px; background: #fff; border: 2px solid #c9c9c4; display: flex; flex-direction: column; justify-content: space-between; }
+.wo-station.wo-own { border-color: #0a7d3c; }
+.wo-station.wo-alert { background: #c0392b; color: #fff; border-color: #c0392b; }
+.wo-station.wo-flash { animation: wo-blink 0.5s steps(2, start) 4; }
+.wo-station-name { font-size: 20px; font-weight: 600; }
+.wo-station-count { font-size: 40px; font-weight: 800; }
+/* The General Display fills the hall screen, so the numbers are read from across the room (spec 7.9). */
+body[data-display-only="1"] .wo-stations { min-height: 100vh; gap: 2vh; padding: 2vh; }
+body[data-display-only="1"] .wo-main { display: none; }
+.wo-station.wo-big { flex: 1 1 40%; align-items: center; justify-content: center; text-align: center; }
+.wo-station.wo-big .wo-station-name { font-size: max(36px, 7vh); }
+.wo-station.wo-big .wo-station-count { font-size: max(110px, 26vh); line-height: 1.1; }
+
+.wo-main { padding: 12px; }
+.wo-main h2 { font-size: 26px; margin: 8px 0 12px; }
+.wo-card { display: grid; grid-template-columns: 1fr; gap: 10px; background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 14px; border-inline-start: 8px solid #9aa0a6; }
+.wo-card.wo-urgency-late { border-inline-start-color: #c0392b; }
+.wo-card.wo-urgency-soon { border-inline-start-color: #e67e22; }
+.wo-card.wo-urgency-today { border-inline-start-color: #2980b9; }
+.wo-card-problem { background: #fdecea; }
+/* On a laptop the job, its details and the buttons are side by side, so several jobs fit on the screen. */
+@media (min-width: 800px) { .wo-card { grid-template-columns: 1fr 1fr; align-items: center; } .wo-card .wo-actions { grid-column: 1 / -1; } }
+@media (min-width: 1100px) {
+  .wo-card { grid-template-columns: 1fr 1fr 240px; gap: 20px; }
+  .wo-card .wo-actions { grid-column: auto; flex-direction: column; align-items: stretch; }
+}
+.wo-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.wo-number { font-size: 34px; font-weight: 800; }
+.wo-version, .wo-customer, .wo-station-label, .wo-note, .wo-file { font-size: 18px; }
+.wo-item { font-size: 24px; font-weight: 600; }
+.wo-pickup { font-size: 20px; font-weight: 600; }
+.wo-pickup.wo-urgency-late { color: #c0392b; }
+.wo-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #1d1d1b; color: #fff; font-size: 16px; }
+.wo-badge-urgent { background: #ffd166; color: #1d1d1b; font-weight: 700; }
+.wo-details { font-size: 18px; line-height: 1.5; }
+.wo-file code { direction: ltr; unicode-bidi: plaintext; background: #f0f0ec; padding: 4px 6px; border-radius: 6px; word-break: break-all; }
+.wo-copy { font-size: 18px; min-height: 48px; padding: 8px 14px; margin-inline-start: 8px; border-radius: 8px; border: 2px solid #1d1d1b; background: #fff; cursor: pointer; }
+.wo-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wo-done { min-width: 240px; font-weight: 700; }
+.wo-problem-menu summary { text-align: center; }
+.wo-undo { font-size: 22px; min-height: 64px; padding: 10px 18px; border-radius: 10px; border: 2px solid #1d1d1b; background: #fff; cursor: pointer; }
+.wo-undo-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 10px; border-radius: 12px; background: #e3f3e8; font-size: 20px; }
+.wo-card.wo-flash { animation: wo-blink 0.5s steps(2, start) 4; }
+.wo-problem-menu summary { font-size: 22px; min-height: 64px; padding: 14px 18px; border-radius: 10px; background: #fff; border: 2px solid #c0392b; color: #c0392b; cursor: pointer; list-style: none; }
+.wo-reason { display: block; width: 100%; margin-top: 8px; font-size: 20px; min-height: 60px; border-radius: 10px; border: 2px solid #1d1d1b; background: #fff; cursor: pointer; }
+.wo-coming { background: #fff; border-radius: 12px; padding: 12px 14px; font-size: 20px; }
+.wo-coming summary { font-size: 22px; font-weight: 600; cursor: pointer; }
+.wo-waiting { padding: 6px 0; border-bottom: 1px solid #e6e6e2; }
+
+/* The picture of the design beside its path; a tap shows it on the whole screen, another tap closes it. */
+.wo-file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wo-thumb { padding: 0; border: 2px solid #c9c9c4; border-radius: 8px; background: #fff; cursor: zoom-in; }
+.wo-thumb img { display: block; height: 96px; width: auto; max-width: 180px; object-fit: contain; border-radius: 6px; }
+.wo-zoom { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; }
+.wo-zoom img { max-width: 96vw; max-height: 96vh; object-fit: contain; background: #fff; }
+
+@keyframes wo-blink { 50% { background: #f1c40f; } }

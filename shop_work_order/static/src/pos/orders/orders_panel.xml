@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_panel" xml:space="preserve">
+    <t t-name="shop_work_order.OrdersPanel">
+        <aside t-if="isShown" class="wo-orders-panel">
+            <OrdersList/>
+        </aside>
+    </t>
+
+    <t t-inherit="point_of_sale.ProductScreen" t-inherit-mode="extension">
+        <!-- A row of their own: beside Odoo's buttons they cut the customer's name and the pickup time. -->
+        <xpath expr="//ControlButtons/.." position="before">
+            <OrderButtons t-if="!ui.isSmall"/>
+        </xpath>
+        <xpath expr="//div[hasclass('rightpane')]" position="after">
+            <OrdersPanel/>
+        </xpath>
+    </t>
+</templates>

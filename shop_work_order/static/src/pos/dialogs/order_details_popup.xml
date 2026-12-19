@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_details" xml:space="preserve">
+    <t t-name="shop_work_order.OrderDetailsPopup">
+        <Dialog title="titleText" size="'xl'" contentClass="'wo-dialog'">
+            <div class="d-flex flex-column gap-3">
+                <div class="wo-details-head">
+                    <div t-if="card.pickup" class="wo-details-pickup" t-attf-class="wo-edge-{{ card.urgency }}">
+                        <span class="text-muted">Pickup Time</span>
+                        <b t-esc="formatTime(card.pickup)"/>
+                        <span t-if="left" t-esc="left"/>
+                    </div>
+                    <div class="wo-details-facts">
+                        <div class="wo-entry-meta">
+                            <span class="wo-chip wo-chip-stage wo-state" t-att-data-state="card.state" t-esc="stateLabel"/>
+                            <span t-if="card.urgent" class="wo-chip wo-chip-soon">Urgent</span>
+                            <span t-if="card.is_sample" class="wo-chip">Sample</span>
+                            <span t-if="card.is_delivery" class="wo-chip">Delivery</span>
+                            <span t-if="card.on_account" class="wo-chip">On account</span>
+                            <span t-if="card.amount_due" class="wo-chip wo-chip-late">Amount due: <t t-esc="env.utils.formatCurrency(card.amount_due)"/></span>
+                        </div>
+                        <div class="wo-entry-meta">
+                            <span t-if="card.phone" class="d-inline-flex align-items-center gap-1"><i class="fa fa-fw fa-phone"/> <CopyPhone phone="card.phone"/></span>
+                            <span t-if="card.location"><i class="fa fa-fw fa-map-marker"/> <t t-esc="card.location"/></span>
+                            <span t-if="state.detail.ticket_version">Version <t t-esc="state.detail.ticket_version"/></span>
+                        </div>
+                    </div>
+                </div>
+                <div t-if="state.error" class="alert alert-danger mb-0" role="alert"><t t-esc="state.error"/></div>
+
+                <!-- back in design: what the customer asked to change, first (the shop's request of 19/12/2026) -->
+                <div t-if="state.detail.change_request" class="alert alert-warning mb-0 wo-change-request" role="status">
+                    <div class="fw-bold">Changes Requested</div>
+                    <div class="wo-words fs-5" t-esc="state.detail.change_request.note"/>
+                    <div class="small"><t t-esc="state.detail.change_request.when"/> · <t t-esc="state.detail.change_request.author"/></div>
+                </div>
+
+                <!-- what was ordered; the send dialog and the workshop show the items themselves -->
+                <div t-if="state.detail.note or (state.detail.items.length and !state.detail.can_send and card.state !== 'workshop')" class="wo-details-order">
+                    <t t-if="!state.detail.can_send and card.state !== 'workshop'">
+                        <div t-foreach="state.detail.items" t-as="ordered" t-key="ordered.id" class="wo-words">
+                            <t t-esc="ordered.name"/> × <t t-esc="ordered.qty"/>
+                        </div>
+                    </t>
+                    <div t-if="state.detail.note"><span class="text-muted">Note:</span> <t t-esc="state.detail.note"/></div>
+                </div>
+
+                <!-- the time for the action just pressed -->
+                <div t-if="state.timeAction" class="card p-3 d-flex flex-column gap-2 wo-time-action">
+                    <div class="fw-bold" t-esc="timeAction.label"/>
+                    <WoTimeField t-key="state.timeAction" value="state.timeValue" quickTimes="timeAction.quickTimes"
+                                 onChange="(value) => this.setTime(value)"/>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" t-on-click="confirmTime">Confirm</button>
+                        <button class="btn btn-secondary" t-on-click="cancelTime">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- design -->
+                <div t-if="card.state === 'design' and !state.timeAction" class="card p-3 d-flex flex-column gap-2">
+                    <div>
+                        <button class="btn btn-primary" t-on-click="() => this.askTime('sent_to_customer')">Sent to Customer</button>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <input type="text" class="form-control" placeholder="Number or customer of an earlier order" t-model="state.sourceQuery"/>
+                        <button class="btn btn-secondary text-nowrap" t-on-click="previouslyApproved">Previously Approved</button>
+                    </div>
+                </div>
+
+                <!-- approval -->
+                <div t-if="card.state === 'approval' and !state.timeAction" class="card p-3 d-flex flex-column gap-2">
+                    <div class="d-flex flex-wrap gap-2">
+                        <button t-if="!state.detail.can_send" class="btn btn-primary" t-on-click="() => this.act('customer_approved')">Customer Approved</button>
+                        <button class="btn btn-secondary" t-on-click="() => this.askTime('set_approval_followup')">Follow-up</button>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <input type="text" class="form-control" placeholder="What changes did the customer ask for?" t-model="state.note"/>
+                        <button class="btn btn-warning text-nowrap" t-on-click="requestChanges">Changes Requested</button>
+                    </div>
+                </div>
+
+                <!-- send dialog -->
+                <div t-if="state.detail.can_send" class="card p-3 d-flex flex-column gap-3 wo-send">
+                    <t t-foreach="state.items" t-as="item" t-key="item.key">
+                        <div class="border rounded p-2 d-flex flex-column gap-2 wo-item">
+                            <div class="d-flex flex-wrap gap-2 align-items-center">
+                                <!-- sold on the receipt: shown as sold, not changed here (the shop's request of 19/12/2026) -->
+                                <span t-if="item.locked" class="flex-grow-1 fw-bold wo-words wo-item-sold"><t t-esc="item.name"/> × <t t-esc="item.qty"/></span>
+                                <t t-else="">
+                                    <input type="text" class="form-control w-auto flex-grow-1 wo-item-name" placeholder="Description" t-model="item.name"/>
+                                    <input type="number" class="form-control wo-item-qty" min="0" step="any" placeholder="Quantity" t-model.number="item.qty"/>
+                                </t>
+                                <!-- a sold item stays; one that needs no workshop work just gets no station -->
+                                <button t-if="!item.locked" class="btn btn-outline-danger wo-item-delete" t-att-disabled="hasDone(item)" t-on-click="() => this.deleteItem(item_index)">Delete</button>
+                            </div>
+                            <t t-foreach="item.routes" t-as="route" t-key="route.key">
+                                <div class="d-flex flex-column gap-2 wo-route-block" t-att-class="{'border-top pt-2': !route_first}">
+                                    <div t-if="item.routes.length gt 1" class="d-flex align-items-center gap-2">
+                                        <span class="fw-bold wo-route-name">Route <t t-esc="route_index + 1"/></span>
+                                        <button t-if="!routeDone(route)" class="btn btn-sm btn-light" aria-label="Delete route"
+                                                t-on-click="() => this.removeRoute(item, route_index)">×</button>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <t t-foreach="stations" t-as="station" t-key="station.id">
+                                            <button class="btn wo-station-button" t-attf-class="wo-color-{{ station.color }}"
+                                                    t-on-click="() => this.addStation(route, station.id)"><t t-esc="station.name"/></button>
+                                        </t>
+                                        <button class="btn" t-attf-class="{{ state.parallelKey === route.key ? 'btn-primary' : 'btn-outline-primary' }}"
+                                                t-att-disabled="!route.groups.length" t-on-click="() => this.toggleParallel(route)">‖ Parallel</button>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2 align-items-center wo-route">
+                                        <t t-foreach="route.groups" t-as="group" t-key="group_index">
+                                            <span t-if="!group_first">→</span>
+                                            <span class="border rounded p-1 d-inline-flex align-items-center gap-1">
+                                                <t t-foreach="group" t-as="step" t-key="step.key">
+                                                    <span t-if="!step_first">‖</span>
+                                                    <span class="badge wo-station-button" t-attf-class="wo-color-{{ stationOf(step.station_id).color }}">
+                                                        <t t-esc="stationOf(step.station_id).name"/><t t-if="step.done"> ✅</t>
+                                                    </span>
+                                                </t>
+                                                <button t-if="canMoveEarlier(route, group_index)" class="btn btn-sm btn-light" aria-label="Move earlier"
+                                                        t-on-click="() => this.moveEarlier(route, group_index)">⇄</button>
+                                                <button t-if="!groupDone(group)" class="btn btn-sm btn-light" aria-label="Delete"
+                                                        t-on-click="() => this.removeGroup(route, group_index)">×</button>
+                                            </span>
+                                        </t>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button class="btn btn-sm btn-secondary" t-att-disabled="!state.routes.length or routeDone(route)" t-on-click="() => this.pickRoute(route)">Saved Routes</button>
+                                        <button class="btn btn-sm btn-secondary" t-att-disabled="!route.groups.length" t-on-click="() => this.saveRoute(route)">Save as route</button>
+                                    </div>
+                                </div>
+                            </t>
+                            <!-- several designs: each path for the whole item or for one step -->
+                            <t t-foreach="item.files" t-as="file" t-key="file.key">
+                                <div class="d-flex gap-2 align-items-center wo-file-row">
+                                    <input type="text" class="form-control wo-file-path" dir="ltr" placeholder="File path" t-model="file.path"
+                                           t-on-paste="(ev) => this.pasteImage(file, ev)"/>
+                                    <select class="form-select w-auto wo-file-target" aria-label="For" t-model="file.target">
+                                        <option value="" disabled="1">Choose the step</option>
+                                        <t t-foreach="fileTargets(item)" t-as="target" t-key="target.value">
+                                            <option t-att-value="target.value" t-att-disabled="targetTaken(item, file, target.value)" t-esc="target.label"/>
+                                        </t>
+                                    </select>
+                                    <!-- a picture of the design for the workshop: picked, or pasted with Ctrl+V in the path -->
+                                    <span t-if="file.image" class="d-inline-flex align-items-center gap-1 wo-file-thumb">
+                                        <img t-att-src="file.image.src" alt="" class="rounded border"/>
+                                        <button class="btn btn-sm btn-light" aria-label="Delete picture" t-on-click="() => this.removeImage(file)">×</button>
+                                    </span>
+                                    <label t-else="" class="btn btn-light text-nowrap mb-0 wo-file-image-button">
+                                        <i class="fa fa-camera me-1"/>Picture
+                                        <input type="file" accept="image/*" class="d-none wo-file-image-input" t-on-change="(ev) => this.pickImage(file, ev)"/>
+                                    </label>
+                                    <button class="btn btn-light" aria-label="Delete" t-on-click="() => this.removeFile(item, file_index)">×</button>
+                                </div>
+                            </t>
+                            <div class="d-flex flex-wrap gap-2 wo-item-actions">
+                                <button class="btn btn-outline-primary" t-on-click="() => this.addRoute(item)"><i class="fa fa-plus me-1"/>Add route</button>
+                                <button class="btn btn-outline-primary" t-on-click="() => this.addFile(item)"><i class="fa fa-plus me-1"/>Add file path</button>
+                                <button t-if="state.items.length gt 1" class="btn btn-secondary" t-att-disabled="!hasStations(item)" t-on-click="() => this.sameRouteForAll(item)">Same route for all items</button>
+                            </div>
+                        </div>
+                    </t>
+                    <!-- only on an order without a receipt, such as a sample: what was sold is the list -->
+                    <div t-if="!soldOrder">
+                        <button class="btn btn-secondary wo-add-item" t-on-click="addItem">Add item</button>
+                    </div>
+                    <div>
+                        <button class="btn btn-lg btn-success" t-on-click="sendToWorkshop">Send to Workshop</button>
+                    </div>
+                </div>
+
+                <!-- workshop -->
+                <div t-if="card.state === 'workshop' and !state.timeAction" class="card p-3 d-flex flex-column gap-2">
+                    <!-- finished items the customer takes now; the rest stays in the workshop (the shop's request of 19/12/2026) -->
+                    <div t-if="state.detail.partial_items.length" class="d-flex flex-column gap-2 wo-partial">
+                        <t t-if="state.partialIds">
+                            <div class="fw-bold">What does the customer take now?</div>
+                            <label t-foreach="state.detail.partial_items" t-as="part" t-key="part.id" class="form-check fs-5">
+                                <input type="checkbox" class="form-check-input" t-att-checked="state.partialIds.includes(part.id)"
+                                       t-on-change="() => this.togglePartial(part.id)"/>
+                                <span class="form-check-label wo-words"><t t-esc="part.name"/> × <t t-esc="part.qty"/></span>
+                            </label>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-lg btn-success" t-att-disabled="!state.partialIds.length" t-on-click="confirmPartial">Confirm</button>
+                                <button class="btn btn-lg btn-secondary" t-on-click="cancelPartial">Cancel</button>
+                            </div>
+                        </t>
+                        <div t-else="">
+                            <button class="btn btn-lg btn-primary wo-partial-button" t-on-click="startPartial">Partial Pickup</button>
+                        </div>
+                    </div>
+                    <t t-foreach="state.detail.items" t-as="item" t-key="item.id">
+                        <div>
+                            <span class="wo-words"><t t-esc="item.name"/> × <t t-esc="item.qty"/></span>
+                            <span t-if="item.picked_up" class="badge text-bg-success ms-1"><i class="fa fa-check"/> Picked up <t t-esc="item.picked_up"/></span>
+                            <ItemSteps steps="item.steps"/>
+                            <t t-foreach="item.steps" t-as="step" t-key="step.id">
+                                <div t-if="step.state === 'problem'" class="text-danger d-flex gap-2 align-items-center">
+                                    <span><t t-esc="step.station"/>: <t t-if="step.problem_reason" t-esc="step.problem_reason"/><t t-else="">Problem</t></span>
+                                    <button class="btn btn-sm btn-danger" t-on-click="() => this.act('step_retry', {step_id: step.id})">Retry Step</button>
+                                </div>
+                            </t>
+                        </div>
+                    </t>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn btn-secondary" t-on-click="() => this.act('return_to_design')">Return to Design</button>
+                        <button class="btn btn-secondary" t-on-click="printTicket">Reprint Ticket</button>
+                    </div>
+                </div>
+
+                <!-- ready: location first, then pickup or delivery -->
+                <div t-if="card.state === 'ready' and !state.timeAction" class="card p-3 d-flex flex-column gap-2">
+                    <!-- the order leaves the shop paid, unless the customer pays on account (the shop's request of 19/12/2026) -->
+                    <div t-if="state.detail.owed" class="alert alert-danger mb-0 fs-5 fw-bold wo-owed" role="alert" t-esc="owedText"/>
+                    <div class="fw-bold">Set Location</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <t t-foreach="state.detail.locations" t-as="loc" t-key="loc.id">
+                            <button class="btn btn-lg"
+                                    t-attf-class="{{ card.location_id === loc.id ? 'btn-primary' : 'btn-outline-primary' }}"
+                                    t-on-click="() => this.act('set_location', {location_id: loc.id})"><t t-esc="loc.name"/></button>
+                        </t>
+                    </div>
+                    <div t-if="card.location" class="d-flex flex-wrap gap-2 align-items-center">
+                        <t t-if="!card.is_delivery">
+                            <button t-if="!card.contacted_at" class="btn btn-secondary" t-on-click="() => this.act('contacted')">Contacted</button>
+                            <button t-if="!state.detail.owed" class="btn btn-success" t-on-click="() => this.act('picked_up')">Picked Up</button>
+                        </t>
+                        <t t-elif="card.delivery_out_at">
+                            <button class="btn btn-success" t-on-click="() => this.act('delivered')">Delivered</button>
+                            <button class="btn btn-secondary" t-on-click="() => this.act('returned')">Returned</button>
+                        </t>
+                        <t t-else="">
+                            <span t-if="card.delivery_at">Delivery: <t t-esc="formatTime(card.delivery_at)"/></span>
+                            <button class="btn btn-secondary" t-on-click="() => this.askTime('schedule_delivery')">Schedule Delivery</button>
+                            <button t-if="card.delivery_at and !state.detail.owed" class="btn btn-primary" t-on-click="() => this.act('out_for_delivery')">Out for Delivery</button>
+                            <button t-if="!state.detail.owed" class="btn btn-secondary" t-on-click="() => this.act('picked_up')">Picked Up</button>
+                        </t>
+                    </div>
+                </div>
+
+                <!-- everything written on the order, the newest first -->
+                <div t-if="state.detail.notes.length" class="card p-3 d-flex flex-column gap-2 wo-notes">
+                    <div class="fw-bold">Notes</div>
+                    <div t-foreach="state.detail.notes" t-as="note" t-key="note_index" class="wo-note-row">
+                        <div class="small text-muted"><t t-esc="note.when"/> · <t t-esc="note.author"/></div>
+                        <div class="wo-words" t-esc="note.text"/>
+                    </div>
+                </div>
+
+                <!-- every open state: less used, so below the next step; cancelling is apart from the rest -->
+                <div t-if="isOpen" class="wo-details-more">
+                    <button class="btn btn-outline-secondary" t-on-click="() => this.act('set_urgent', {urgent: !card.urgent})">
+                        <t t-if="card.urgent">Not urgent</t><t t-else="">Mark urgent</t>
+                    </button>
+                    <button class="btn btn-outline-secondary" t-on-click="() => this.askTime('set_pickup')">Edit pickup time</button>
+                    <button class="btn btn-outline-danger ms-auto" t-on-click="cancelOrder">Cancel work order</button>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-secondary" t-on-click="props.close">Back</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

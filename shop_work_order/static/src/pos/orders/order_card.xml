@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_card" xml:space="preserve">
+    <t t-name="shop_work_order.ItemSteps">
+        <div t-if="props.steps.length" class="wo-steps">
+            <t t-foreach="props.steps" t-as="step" t-key="step_index">
+                <!-- another route of the item: it runs on its own -->
+                <span t-if="!step_first and step.route !== props.steps[step_index - 1].route" class="text-muted">|</span>
+                <span class="wo-step" t-att-class="stepClass(step)">
+                    <i t-if="stepIcon(step)" class="fa fa-fw" t-att-class="stepIcon(step)"/><t t-esc="step.station"/>
+                </span>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="shop_work_order.OrderCard">
+        <div class="card wo-entry wo-order-card" role="button" tabindex="0" t-attf-class="wo-edge-{{ props.card.urgency or 'later' }}"
+             t-att-data-state="props.card.state" t-on-click="props.onOpen" t-on-keydown="onKey">
+            <div class="wo-entry-top">
+                <div class="wo-entry-title">
+                    <span t-if="props.card.partner" dir="auto" t-esc="props.card.partner"/>
+                    <span t-else="" class="text-danger">No customer</span>
+                </div>
+                <span t-if="left" t-attf-class="wo-chip wo-chip-{{ props.card.urgency }}" t-esc="left"/>
+            </div>
+            <div t-foreach="props.alerts" t-as="line" t-key="line_index" class="wo-alert-line"
+                 t-att-class="{'wo-alert-important': line.important}" t-esc="line.text"/>
+            <div t-foreach="props.card.items" t-as="item" t-key="item_index">
+                <span class="wo-words" t-att-class="{'text-muted': item.picked_up}"><t t-esc="item.name"/> × <t t-esc="item.qty"/></span>
+                <span t-if="item.picked_up" class="badge text-bg-success ms-1"><i class="fa fa-check"/> Picked up</span>
+                <ItemSteps steps="item.steps"/>
+            </div>
+            <div class="wo-entry-meta">
+                <span t-if="props.staged and stage" class="wo-chip wo-chip-stage" t-esc="stage"/>
+                <span t-if="props.card.urgent" class="wo-chip wo-chip-soon">Urgent</span>
+                <span t-if="props.card.has_problem" class="wo-chip wo-chip-late">Problem</span>
+                <span t-if="props.card.is_sample" class="wo-chip">Sample</span>
+                <span t-if="props.card.is_delivery" class="wo-chip">Delivery</span>
+                <span t-if="amountDue" class="wo-chip wo-chip-late">Amount due: <t t-esc="amountDue"/></span>
+            </div>
+            <div class="wo-entry-meta">
+                <span t-if="day"><i class="fa fa-fw fa-clock-o"/> <t t-esc="day"/></span>
+                <span t-if="props.card.location"><i class="fa fa-fw fa-map-marker"/> <t t-esc="props.card.location"/></span>
+                <span><t t-esc="props.card.name"/></span>
+                <CopyPhone t-if="props.card.phone" phone="props.card.phone" showNumber="!!phone"/>
+            </div>
+        </div>
+    </t>
+</templates>

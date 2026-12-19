@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_list" xml:space="preserve">
+    <t t-name="shop_work_order.OrdersList">
+        <div class="wo-orders-list">
+            <div class="d-flex gap-2">
+                <input type="search" class="form-control form-control-lg" placeholder="Search by phone or work-order number"
+                       t-model="state.query" t-on-input="onSearchInput" t-on-keydown="onSearchKey"/>
+                <button class="btn btn-secondary btn-lg" t-on-click="search">Search</button>
+            </div>
+            <div class="wo-stages">
+                <t t-foreach="stages" t-as="stage" t-key="stage.key">
+                    <button class="btn wo-stage" t-att-data-stage="stage.key"
+                            t-att-class="{
+                                'btn-primary': state.stage === stage.key and !state.results,
+                                'btn-light': state.stage !== stage.key or state.results,
+                                'wo-stage-alert': stage.key === 'needs' and stage.count,
+                            }"
+                            t-on-click="() => this.selectStage(stage.key)">
+                        <span class="wo-stage-count" t-esc="stage.count"/>
+                        <span class="wo-stage-label" t-esc="stage.label"/>
+                    </button>
+                </t>
+            </div>
+
+            <div class="wo-sections">
+                <div t-if="!sections.length" class="wo-empty" t-esc="emptyText"/>
+                <section t-foreach="sections" t-as="section" t-key="section.key" class="wo-section" t-att-data-section="section.key">
+                    <h5 t-if="section.label" class="wo-section-title" t-esc="section.label"/>
+                    <t t-foreach="section.entries" t-as="entry" t-key="entry.key">
+                        <OrderCard t-if="entry.type === 'order'" card="entry.card" alerts="entry.alerts"
+                                   staged="entry.staged" onOpen="() => this.openOrder(entry.card.id)"/>
+
+                        <div t-elif="entry.type === 'device'" class="wo-device-alert">
+                            <i class="fa fa-fw fa-plug"/> <b t-esc="entry.text"/>: <t t-esc="entry.names.join(', ')"/>
+                        </div>
+
+                        <div t-elif="entry.type === 'delivery'" class="card wo-entry wo-delivery-card">
+                            <div class="wo-entry-title"><span dir="auto" t-esc="entry.alert.partner or entry.alert.subject"/></div>
+                            <div class="wo-alert-line" t-esc="entry.alert.text"/>
+                            <div class="wo-entry-actions">
+                                <button class="btn btn-primary" t-on-click="() => this.openDelivery(entry.alert)">Open</button>
+                            </div>
+                        </div>
+
+                        <div t-elif="entry.type === 'followup'" class="card wo-entry wo-followup-card">
+                            <div class="wo-entry-top">
+                                <div class="wo-entry-title"><span dir="auto" t-esc="entry.card.partner or entry.card.name"/></div>
+                                <span class="wo-chip" t-att-class="{'wo-chip-late': entry.alerts.length}" t-esc="formatTime(entry.card.next_followup_at)"/>
+                            </div>
+                            <div t-foreach="entry.alerts" t-as="line" t-key="line_index" class="wo-alert-line" t-esc="line.text"/>
+                            <!-- A loop name must not repeat a getter of the component: OWL then shows the getter's value. -->
+                            <div t-foreach="entry.card.summaries" t-as="words" t-key="words_index" class="wo-words" t-esc="words"/>
+                            <div class="wo-entry-meta">
+                                <span t-if="entry.card.waiting_on === 'us'" class="wo-chip wo-chip-soon">Customer waiting on us</span>
+                                <span t-else="" class="wo-chip">Waiting on customer</span>
+                                <CopyPhone t-if="entry.card.phone" phone="entry.card.phone" showNumber="!!phoneOf(entry.card)"/>
+                                <span t-if="entry.card.no_reply_count">No reply: <t t-esc="entry.card.no_reply_count"/></span>
+                            </div>
+                            <div class="wo-entry-actions">
+                                <button class="btn btn-primary" t-on-click="() => this.convert(entry.card)">Convert to Order</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.followup(entry.card)">Follow-up</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.noReply(entry.card)">No reply</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.sample(entry.card)">Sample Work Order</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.closeCard(entry.card)">Close</button>
+                            </div>
+                        </div>
+                    </t>
+                </section>
+            </div>
+        </div>
+    </t>
+</templates>

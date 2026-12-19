@@ -1,0 +1,413 @@
+// Work-order POS styles (spec 7.1–7.7, decision D14).
+$wo-late: #b3261e;
+$wo-soon: #ffd166;
+$wo-today: #1f6fb2;
+$wo-done: #1e7e34;
+$wo-quiet: #e9ecef;
+$wo-text: #1d1d1b;
+
+// ----- top bar and buttons --------------------------------------------------
+
+.wo-flash {
+    animation: wo-flash-blink 0.5s steps(2, start) 5;
+}
+
+@keyframes wo-flash-blink {
+    50% {
+        background-color: #f1c40f;
+    }
+}
+
+// The bar has little room on a laptop: the search field gives way, the Orders button does not.
+.pos-topheader .status-buttons {
+    min-width: 0;
+
+    .input-container input {
+        min-width: 0 !important;
+        width: 100%;
+    }
+}
+
+.wo-order-buttons {
+    display: flex;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+
+    .wo-work-order-button {
+        flex: 2 1 0;
+    }
+
+    .wo-followup-button {
+        flex: 1 1 0;
+    }
+
+    .btn {
+        white-space: nowrap;
+    }
+}
+
+.control-buttons-modal .wo-order-buttons {
+    flex-direction: column;
+
+    .btn {
+        padding-block: 1.5rem;
+    }
+}
+
+// ----- the orders, beside the products or in a dialog -------------------------
+
+.wo-orders-panel {
+    flex: 0 0 400px;
+    width: 400px;
+    height: 100%;
+    padding: 0.5rem;
+    background: #fff;
+    border-inline-start: 1px solid #dee2e6;
+
+    @media (min-width: 1800px) {
+        flex-basis: 460px;
+        width: 460px;
+    }
+
+    .wo-orders-list {
+        height: 100%;
+    }
+
+    // Only the cards scroll: the search and the stages stay in view.
+    .wo-sections {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+    }
+}
+
+// The products give the room: without this the panel is pushed off the screen.
+.product-screen > .rightpane {
+    min-width: 0;
+}
+
+.wo-orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.wo-stages {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 0.375rem;
+}
+
+.wo-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 62px;
+    padding: 0.25rem;
+    border: 1px solid #dee2e6;
+
+    .wo-stage-count {
+        font-size: 1.35rem;
+        font-weight: 700;
+        line-height: 1.1;
+    }
+
+    .wo-stage-label {
+        font-size: 0.8rem;
+        line-height: 1.15;
+        white-space: normal;
+    }
+
+    &.wo-stage-alert:not(.btn-primary) .wo-stage-count {
+        color: $wo-late;
+    }
+}
+
+.wo-section-title {
+    margin: 0.75rem 0 0.375rem;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.wo-section:first-child .wo-section-title {
+    margin-top: 0;
+}
+
+.wo-empty {
+    padding: 2rem 0;
+    text-align: center;
+    color: #6c757d;
+}
+
+.wo-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    color: $wo-text;
+    border: 1px solid #ced4da;
+    border-radius: 0.5rem;
+}
+
+.wo-order-card {
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background: #f3f6f9;
+        border-color: #6c757d;
+    }
+}
+
+// The urgency is on the edge of the card, and in words on the chip.
+.wo-edge-late { border-inline-start: 6px solid $wo-late; }
+.wo-edge-soon { border-inline-start: 6px solid #e67e22; }
+.wo-edge-today { border-inline-start: 6px solid $wo-today; }
+.wo-edge-later { border-inline-start: 6px solid #adb5bd; }
+
+.wo-entry-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.wo-entry-title {
+    min-width: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.wo-words {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.wo-alert-line {
+    font-weight: 700;
+    color: $wo-today;
+
+    &.wo-alert-important {
+        color: $wo-late;
+    }
+}
+
+.wo-entry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    color: #495057;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.wo-entry-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-top: 0.25rem;
+}
+
+.wo-chip {
+    flex-shrink: 0;
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: $wo-quiet;
+    color: $wo-text;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.wo-chip-late { background: $wo-late; color: #fff; }
+.wo-chip-soon { background: $wo-soon; color: $wo-text; }
+.wo-chip-today { background: $wo-today; color: #fff; }
+.wo-chip-stage { background: #343a40; color: #fff; }
+
+.wo-device-alert {
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    background: #fdecea;
+    color: $wo-late;
+}
+
+// Where an item is in the workshop: finished, working now, in trouble, or not reached yet.
+.wo-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.125rem;
+}
+
+.wo-step {
+    padding: 0.05rem 0.5rem;
+    border: 1px solid #adb5bd;
+    border-radius: 0.25rem;
+    color: #495057;
+    font-size: 0.9rem;
+}
+
+.wo-step-done { border-color: $wo-done; color: $wo-done; }
+.wo-step-ready { border-color: $wo-today; background: $wo-today; color: #fff; }
+.wo-step-problem { border-color: $wo-late; background: $wo-late; color: #fff; }
+
+// ----- dialogs: large text and large buttons for a 27-inch screen ----------------
+
+.wo-dialog {
+    font-size: 1.05rem;
+
+    .btn:not(.btn-close):not(.btn-sm):not(.wo-stage) {
+        min-height: 46px;
+        padding: 0.5rem 1rem;
+        font-size: 1.05rem;
+    }
+
+    .form-control {
+        min-height: 46px;
+        font-size: 1.05rem;
+    }
+
+    .form-check-input {
+        width: 1.35em;
+        height: 1.35em;
+    }
+
+    .form-check-label {
+        padding-inline-start: 0.375rem;
+    }
+
+    .modal-title {
+        font-size: 1.35rem;
+        font-weight: 700;
+    }
+}
+
+.wo-chosen-time {
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.wo-details-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+}
+
+.wo-details-pickup {
+    display: flex;
+    flex-direction: column;
+    padding: 0.25rem 0.875rem;
+
+    b {
+        font-size: 1.6rem;
+        line-height: 1.25;
+    }
+}
+
+.wo-details-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.wo-details-order {
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    background: #f3f6f9;
+}
+
+.wo-details-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid #dee2e6;
+}
+
+// Station colours in the route builder (spec 7.4), by the station's colour number (0 to 11).
+$wo-station-colors: #6c757d, #c0392b, #b35900, #8a6d00, #1f6fb2, #7d3c98, #a04030, #0e7c86, #34495e, #ad1457, #1e7e34, #5e35b1;
+
+@for $i from 1 through length($wo-station-colors) {
+    .wo-station-button.wo-color-#{$i - 1} {
+        background-color: nth($wo-station-colors, $i);
+        color: #fff;
+    }
+}
+
+.wo-route .badge {
+    font-size: 1rem;
+}
+
+.wo-item-qty {
+    width: 110px;
+}
+
+// ----- paper: black only, sizes relative to the receipt's own text -----------------
+
+.wo-receipt {
+    margin: 0.75em 0;
+    text-align: center;
+}
+
+.wo-pickup-box {
+    margin: 0.5em 0;
+    padding: 0.35em 0.5em;
+    border: 3px solid #000;
+    color: #000;
+    text-align: center;
+    line-height: 1.25;
+
+    .wo-pickup-label {
+        font-weight: 700;
+    }
+
+    .wo-pickup-day {
+        font-size: 1.4em;
+        font-weight: 700;
+    }
+
+    .wo-pickup-time {
+        font-size: 2.2em;
+        font-weight: 800;
+        line-height: 1.1;
+    }
+}
+
+.wo-receipt-number {
+    font-size: 1.15em;
+}
+
+.wo-ticket-mark {
+    margin-top: 4px;
+    font-size: 22px;
+    font-weight: 800;
+    text-align: center;
+}
+
+// The picture of a design beside its path in the send dialog (the shop's request of 19/12/2026).
+.wo-file-thumb img {
+    height: 46px;
+    width: auto;
+    max-width: 92px;
+    object-fit: contain;
+    background: #fff;
+}
+
+// Everything written on the order: the list scrolls when it is long.
+.wo-notes {
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.wo-note-row + .wo-note-row {
+    border-top: 1px solid #e5e7eb;
+    padding-top: 0.5rem;
+}

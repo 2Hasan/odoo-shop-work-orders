@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Stations -->
+    <record id="view_shop_work_station_list" model="ir.ui.view">
+        <field name="name">shop.work.station.list</field>
+        <field name="model">shop.work.station</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="requires_file"/>
+                <field name="beep_count"/>
+                <field name="icon" optional="hide"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shop_work_station_form" model="ir.ui.view">
+        <field name="name">shop.work.station.form</field>
+        <field name="model">shop.work.station</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="requires_file"/>
+                        <field name="beep_count"/>
+                        <field name="icon"/>
+                        <field name="color"/>
+                        <field name="sequence"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Routes -->
+    <record id="view_shop_work_route_list" model="ir.ui.view">
+        <field name="name">shop.work.route.list</field>
+        <field name="model">shop.work.route</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shop_work_route_form" model="ir.ui.view">
+        <field name="name">shop.work.route.form</field>
+        <field name="model">shop.work.route</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                    </group>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="group"/>
+                            <field name="station_id"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Devices -->
+    <record id="view_shop_work_device_list" model="ir.ui.view">
+        <field name="name">shop.work.device.list</field>
+        <field name="model">shop.work.device</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="not audio_ok" decoration-muted="not active">
+                <field name="name"/>
+                <field name="display_only"/>
+                <field name="station_ids" widget="many2many_tags"/>
+                <field name="lang"/>
+                <field name="last_seen"/>
+                <field name="audio_ok"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shop_work_device_form" model="ir.ui.view">
+        <field name="name">shop.work.device.form</field>
+        <field name="model">shop.work.device</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="display_only"/>
+                            <field name="station_ids" widget="many2many_tags"/>
+                            <field name="lang"/>
+                            <field name="active"/>
+                        </group>
+                        <group string="Device link">
+                            <field name="url" widget="CopyClipboardURL"/>
+                            <button name="action_new_token" type="object" string="New link"
+                                    confirm="The old link will stop working. Continue?"/>
+                            <field name="last_seen" readonly="1"/>
+                            <field name="audio_ok" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Locations -->
+    <record id="view_shop_work_location_list" model="ir.ui.view">
+        <field name="name">shop.work.location.list</field>
+        <field name="model">shop.work.location</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_shop_work_location_form" model="ir.ui.view">
+        <field name="name">shop.work.location.form</field>
+        <field name="model">shop.work.location</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="sequence"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Actions -->
+    <record id="action_shop_work_station" model="ir.actions.act_window">
+        <field name="name">Stations</field>
+        <field name="res_model">shop.work.station</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_shop_work_route" model="ir.actions.act_window">
+        <field name="name">Saved Routes</field>
+        <field name="res_model">shop.work.route</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_shop_work_device" model="ir.actions.act_window">
+        <field name="name">Devices</field>
+        <field name="res_model">shop.work.device</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_shop_work_location" model="ir.actions.act_window">
+        <field name="name">Ready-Shelf Locations</field>
+        <field name="res_model">shop.work.location</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Settings (spec 5.7): a section of Odoo's settings page. That page is drawn by a special view, which
+         needs the app, block and setting elements. -->
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.shop.work.order</field>
+        <field name="model">res.config.settings</field>
+        <field name="priority" eval="90"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Work Orders" string="Work Orders" name="shop_work_order">
+                    <block title="Shop">
+                        <setting string="Shop hours" help="Opening days and hours. Pickup times and alerts follow them.">
+                            <field name="wo_shop_calendar_id" required="1"/>
+                        </setting>
+                        <setting string="Time zone" help="The clock of the shop. The cashier computers must use the same time zone.">
+                            <field name="wo_timezone"/>
+                        </setting>
+                        <setting string="Shift handover" help="At these times the cashier is asked about customers who are still waiting. Example: 16:45, 21:30">
+                            <field name="wo_handover_times"/>
+                        </setting>
+                        <setting string="Delivery product" help="A receipt with this product becomes a delivery.">
+                            <field name="wo_delivery_product_id"/>
+                        </setting>
+                        <setting string="Work order reminder" help="Products in these POS categories ask whether the order needs a work order. Leave empty for no reminder.">
+                            <field name="wo_reminder_categ_ids" widget="many2many_tags"/>
+                        </setting>
+                    </block>
+                    <block title="When to alert">
+                        <setting string="Due soon" help="Hours before the pickup time.">
+                            <field name="wo_due_soon_hours"/>
+                        </setting>
+                        <setting string="Design overdue" help="Hours before the pickup time, while the order still awaits design.">
+                            <field name="wo_design_overdue_hours"/>
+                        </setting>
+                        <setting string="Approval at risk" help="Hours before the pickup time, while the customer has not approved.">
+                            <field name="wo_approval_risk_hours"/>
+                        </setting>
+                        <setting string="Not picked up" help="Days after the order is ready.">
+                            <field name="wo_not_picked_up_days"/>
+                        </setting>
+                        <setting string="Suggest closing a follow-up" help="Number of times the customer did not reply.">
+                            <field name="wo_suggest_close_no_reply"/>
+                        </setting>
+                        <setting string="Arrange the delivery" help="Hours before the agreed delivery time.">
+                            <field name="wo_delivery_soon_hours"/>
+                        </setting>
+                        <setting string="Confirm the delivery" help="Hours after the order is out for delivery.">
+                            <field name="wo_confirm_delivered_hours"/>
+                        </setting>
+                        <setting string="Station beeps" help="Shortest time between two beeps of the same station, in seconds.">
+                            <field name="wo_beep_interval_seconds"/>
+                        </setting>
+                    </block>
+                    <block title="Workshop">
+                        <setting string="Stations and devices" help="One device for each laptop, with its link, and one for the General Display.">
+                            <div class="text-danger" invisible="not wo_station_warning">
+                                <field name="wo_station_warning"/>
+                            </div>
+                            <div><button name="%(action_shop_work_station)d" type="action" string="Stations" icon="oi-arrow-right" class="btn-link"/></div>
+                            <div><button name="%(action_shop_work_device)d" type="action" string="Devices" icon="oi-arrow-right" class="btn-link"/></div>
+                        </setting>
+                        <setting string="Routes and shelves" help="Saved Routes fill the steps of an item with one tap. Locations are the shelves for ready orders.">
+                            <div><button name="%(action_shop_work_route)d" type="action" string="Saved Routes" icon="oi-arrow-right" class="btn-link"/></div>
+                            <div><button name="%(action_shop_work_location)d" type="action" string="Ready-Shelf Locations" icon="oi-arrow-right" class="btn-link"/></div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_shop_work_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="base.res_config_settings_view_form"/>
+        <field name="target">inline</field>
+        <field name="context">{'module': 'shop_work_order', 'bin_size': False}</field>
+    </record>
+</odoo>

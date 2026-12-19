@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_popup" xml:space="preserve">
+    <t t-name="shop_work_order.WorkOrderPopup">
+        <Dialog title="titleText" size="'md'" contentClass="'wo-dialog'">
+            <div class="d-flex flex-column gap-2">
+                <div class="fw-bold">Pickup Time</div>
+                <WoTimeField value="state.pickup" quickTimes="quickTimes" onChange="(value) => this.setPickup(value)"/>
+                <div t-if="state.dueCount !== null" class="text-muted">
+                    Orders already due that day: <b t-esc="state.dueCount"/>
+                </div>
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="wo_urgent_check" t-model="state.urgent"/>
+                    <label class="form-check-label" for="wo_urgent_check">Urgent</label>
+                </div>
+                <label class="fw-bold" for="wo_note_text">Note for workshop</label>
+                <textarea class="form-control" id="wo_note_text" rows="3" t-model="state.note"/>
+                <div t-if="state.error" class="alert alert-danger mb-0" role="alert"><t t-esc="state.error"/></div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="onConfirm">Confirm</button>
+                <button class="btn btn-secondary" t-on-click="onNoWorkOrder">No work order</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
