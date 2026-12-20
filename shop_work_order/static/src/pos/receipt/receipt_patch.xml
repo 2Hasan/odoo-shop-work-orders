@@ -10,7 +10,9 @@
     </t>
 
     <t t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension">
-        <xpath expr="//div[hasclass('pos-receipt-order-data')][1]" position="before">
+        <!-- After "before-footer", which every Odoo 18 build shows: on 18.0+e-20250606 the first
+             "pos-receipt-order-data" is inside the invoice QR-code block, and the time never showed. -->
+        <xpath expr="//div[hasclass('before-footer')]" position="after">
             <div t-if="props.data.wo_requested" class="wo-receipt">
                 <t t-if="props.data.wo_pickup" t-call="shop_work_order.PickupBox">
                     <t t-set="pickup" t-value="props.data.wo_pickup"/>

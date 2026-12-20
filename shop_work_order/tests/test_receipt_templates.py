@@ -1,0 +1,70 @@
+# Part of the shop_work_order module. See work-orders-module-spec.md.
+"""The receipt box and the work ticket on every Odoo 18 build the shop may run.
+
+The shop's server runs build 18.0+e-20250606, older than the development build, and two things differ there
+(found on 20/12/2026, the time was missing from the receipt and the ticket printed blank):
+- its receipt has no empty "pos-receipt-order-data" div, so the first one is inside the invoice QR-code block;
+- its printer hides the whole page and shows again only what is inside ".pos-receipt".
+"""
+import copy
+
+from lxml import etree
+
+from odoo.tests import TransactionCase, tagged
+from odoo.tools.misc import file_path
+from odoo.tools.template_inheritance import apply_inheritance_specs
+
+# The parts of the 18.0+e-20250606 receipt that matter here, in their order: the first "pos-receipt-order-data"
+# is shown only with the invoice QR code, which the shop does not use.
+RECEIPT_20250606 = """
+<t t-name="point_of_sale.OrderReceipt">
+    <div class="pos-receipt">
+        <div class="before-footer"/>
+        <div t-if="props.data.pos_qr_code">
+            <div class="pos-receipt-order-data mb-2">Need an invoice for your purchase ?</div>
+        </div>
+        <div class="pos-receipt-order-data">
+            <p>Powered by Odoo</p>
+        </div>
+    </div>
+</t>
+"""
+
+
+def _template(path, name):
+    tree = etree.parse(file_path(path))
+    found = tree.xpath('//t[@t-name=$name or @t-inherit=$name]', name=name)
+    return found[0]
+
+
+# The only condition the box may sit in: Odoo's receipt without prices leaves out the whole lower part.
+NORMAL_RECEIPT = {'!props.basic_receipt'}
+
+
+@tagged('post_install', '-at_install')
+class TestReceiptTemplates(TransactionCase):
+
+    def _assert_box_on_normal_receipt(self, receipt):
+        """Apply our receipt extension to a receipt: the box is there and nothing hides it on a normal receipt."""
+        extension = _template('shop_work_order/static/src/pos/receipt/receipt_patch.xml', 'point_of_sale.OrderReceipt')
+        result = apply_inheritance_specs(copy.deepcopy(receipt), list(copy.deepcopy(extension)))
+        boxes = result.xpath("//div[hasclass('wo-receipt')]")
+        self.assertEqual(len(boxes), 1)
+        conditions = {node.get('t-if') for node in boxes[0].iterancestors() if node.get('t-if')}
+        self.assertLessEqual(conditions, NORMAL_RECEIPT)
+
+    def test_receipt_box_on_the_installed_build(self):
+        self._assert_box_on_normal_receipt(_template(
+            'point_of_sale/static/src/app/screens/receipt_screen/receipt/order_receipt.xml',
+            'point_of_sale.OrderReceipt',
+        ))
+
+    def test_receipt_box_on_the_shop_build(self):
+        # Inside the QR-code block the pickup time never showed on the shop's receipts.
+        self._assert_box_on_normal_receipt(etree.fromstring(RECEIPT_20250606))
+
+    def test_ticket_is_printed_as_a_receipt(self):
+        # On 18.0+e-20250606 the browser print shows only ".render-container .pos-receipt *": anything else is blank paper.
+        ticket = _template('shop_work_order/static/src/pos/ticket/work_ticket.xml', 'shop_work_order.WorkTicket')
+        root = ticket.xpath('./*')[0]  # the first element, past the comment
+        self.assertIn('pos-receipt', root.get('class', '').split())

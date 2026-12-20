@@ -24,3 +24,4 @@ from . import test_backend
 from . import test_backend_screens
 from . import test_arabic_terms
 from . import test_pos_tours
+from . import test_receipt_templates
