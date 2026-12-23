@@ -1,7 +1,7 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
 {
     'name': 'Shop Work Orders',
-    'version': '18.0.1.3.1',
+    'version': '18.0.1.3.2',
     'license': 'LGPL-3',
     'category': 'Sales/Point of Sale',
     'summary': 'Work orders, customer follow-ups and workshop stations for custom orders',

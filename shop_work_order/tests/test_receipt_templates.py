@@ -41,23 +41,32 @@ def _template(path, name):
 NORMAL_RECEIPT = {'!props.basic_receipt'}
 
 
+def _with_our_receipt(receipt):
+    extension = _template('shop_work_order/static/src/pos/receipt/receipt_patch.xml', 'point_of_sale.OrderReceipt')
+    return apply_inheritance_specs(copy.deepcopy(receipt), list(copy.deepcopy(extension)))
+
+
+def _last_element(node):
+    return [child for child in node if isinstance(child.tag, str)][-1]  # past comments
+
+
+INSTALLED_RECEIPT = ('point_of_sale/static/src/app/screens/receipt_screen/receipt/order_receipt.xml',
+                     'point_of_sale.OrderReceipt')
+
+
 @tagged('post_install', '-at_install')
 class TestReceiptTemplates(TransactionCase):
 
     def _assert_box_on_normal_receipt(self, receipt):
         """Apply our receipt extension to a receipt: the box is there and nothing hides it on a normal receipt."""
-        extension = _template('shop_work_order/static/src/pos/receipt/receipt_patch.xml', 'point_of_sale.OrderReceipt')
-        result = apply_inheritance_specs(copy.deepcopy(receipt), list(copy.deepcopy(extension)))
+        result = _with_our_receipt(receipt)
         boxes = result.xpath("//div[hasclass('wo-receipt')]")
         self.assertEqual(len(boxes), 1)
         conditions = {node.get('t-if') for node in boxes[0].iterancestors() if node.get('t-if')}
         self.assertLessEqual(conditions, NORMAL_RECEIPT)
 
     def test_receipt_box_on_the_installed_build(self):
-        self._assert_box_on_normal_receipt(_template(
-            'point_of_sale/static/src/app/screens/receipt_screen/receipt/order_receipt.xml',
-            'point_of_sale.OrderReceipt',
-        ))
+        self._assert_box_on_normal_receipt(_template(*INSTALLED_RECEIPT))
 
     def test_receipt_box_on_the_shop_build(self):
         # Inside the QR-code block the pickup time never showed on the shop's receipts.
@@ -68,3 +77,23 @@ class TestReceiptTemplates(TransactionCase):
         ticket = _template('shop_work_order/static/src/pos/ticket/work_ticket.xml', 'shop_work_order.WorkTicket')
         root = ticket.xpath('./*')[0]  # the first element, past the comment
         self.assertIn('pos-receipt', root.get('class', '').split())
+
+    # The shop's request of 21/12/2026: the printer cuts right under the last line; about 2 cm more paper is wanted
+    # after every receipt and ticket. The feed is the last thing printed, under no condition.
+
+    def _assert_ends_with_paper_feed(self, receipt):
+        root = receipt.xpath("//div[hasclass('pos-receipt')]")
+        self.assertEqual(len(root), 1)
+        last = _last_element(root[0])
+        self.assertIn('wo-paper-feed', last.get('class', '').split())
+        self.assertFalse(last.get('t-if'))
+
+    def test_receipt_paper_feed_on_the_installed_build(self):
+        self._assert_ends_with_paper_feed(_with_our_receipt(_template(*INSTALLED_RECEIPT)))
+
+    def test_receipt_paper_feed_on_the_shop_build(self):
+        self._assert_ends_with_paper_feed(_with_our_receipt(etree.fromstring(RECEIPT_20250606)))
+
+    def test_ticket_paper_feed(self):
+        self._assert_ends_with_paper_feed(
+            _template('shop_work_order/static/src/pos/ticket/work_ticket.xml', 'shop_work_order.WorkTicket'))

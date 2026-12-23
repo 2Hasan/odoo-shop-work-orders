@@ -17,6 +17,7 @@
             </t>
             <hr/>
             <div t-if="props.data.note">Note: <t t-esc="props.data.note"/></div>
+            <div class="wo-paper-feed">.</div>
         </div>
     </t>
 </templates>

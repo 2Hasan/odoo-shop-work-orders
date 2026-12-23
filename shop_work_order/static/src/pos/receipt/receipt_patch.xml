@@ -20,5 +20,9 @@
                 <div t-if="props.data.wo_name" class="wo-receipt-number">Work order: <b dir="ltr" t-esc="props.data.wo_name"/></div>
             </div>
         </xpath>
+        <!-- About 2 cm of paper after the last line, before the cutter: see ".wo-paper-feed". -->
+        <xpath expr="//div[hasclass('pos-receipt')]" position="inside">
+            <div class="wo-paper-feed">.</div>
+        </xpath>
     </t>
 </templates>

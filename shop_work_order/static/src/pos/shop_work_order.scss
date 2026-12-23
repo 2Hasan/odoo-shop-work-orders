@@ -392,6 +392,16 @@ $wo-station-colors: #6c757d, #c0392b, #b35900, #8a6d00, #1f6fb2, #7d3c98, #a0403
     text-align: center;
 }
 
+// The shop's request of 21/12/2026: the printer cut right under the last line. About 2 cm more paper at the end
+// of every receipt and ticket; the small dot under it keeps a printer that drops blank paper from dropping it.
+.wo-paper-feed {
+    padding-top: 2cm;
+    color: #000;
+    font-size: 10px;
+    line-height: 1;
+    text-align: center;
+}
+
 // The picture of a design beside its path in the send dialog (the shop's request of 19/12/2026).
 .wo-file-thumb img {
     height: 46px;
