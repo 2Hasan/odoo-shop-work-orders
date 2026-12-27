@@ -21,7 +21,7 @@
                 <div t-if="state.error" class="alert alert-danger mb-0" role="alert"><t t-esc="state.error"/></div>
             </div>
             <t t-set-slot="footer">
-                <button class="btn btn-primary" t-on-click="save">Save</button>
+                <button class="btn btn-primary" t-on-click="() => this.once(() => this.save())">Save</button>
             </t>
         </Dialog>
     </t>

@@ -2,7 +2,7 @@
 import { Component } from "@odoo/owl";
 import { CopyPhone } from "../copy_phone";
 import { _t } from "@web/core/l10n/translation";
-import { formatDay, formatLeft, phoneBeside, STATE_LABELS } from "../common";
+import { formatDay, formatLeft, phoneBeside, stateLabel } from "../common";
 
 const STEP_CLASS = { done: "wo-step-done", ready: "wo-step-ready", problem: "wo-step-problem" };
 const STEP_ICON = { done: "fa-check", ready: "fa-play", problem: "fa-exclamation-triangle" };
@@ -34,7 +34,7 @@ export class OrderCard extends Component {
     };
 
     get stage() {
-        return STATE_LABELS[this.props.card.state];
+        return stateLabel(this.props.card);
     }
 
     get isOpen() {
@@ -63,8 +63,10 @@ export class OrderCard extends Component {
         return card.urgency === "late" ? [_t("Late"), left].join(" · ") : left;
     }
 
+    /** Enter or Space on the card. The Copy button inside it has its own (the check of 24/12/2026). */
     onKey(ev) {
-        if (ev.key === "Enter") {
+        if (ev.target === ev.currentTarget && ["Enter", " "].includes(ev.key)) {
+            ev.preventDefault(); // Space would scroll the list
             this.props.onOpen();
         }
     }

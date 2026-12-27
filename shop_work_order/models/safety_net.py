@@ -33,4 +33,6 @@ class PosOrderSafetyNet(models.Model):
             # 3. Delivery receipts that were never processed.
             if order._wo_has_delivery_line() and not order.wo_delivery_processed:
                 order._wo_safe(order._wo_handle_delivery)
+        # 4. Orders left stuck in the workshop.
+        self.env['shop.work.order']._repair_stuck()
         return True

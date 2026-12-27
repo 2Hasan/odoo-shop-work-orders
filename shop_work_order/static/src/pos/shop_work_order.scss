@@ -402,6 +402,28 @@ $wo-station-colors: #6c757d, #c0392b, #b35900, #8a6d00, #1f6fb2, #7d3c98, #a0403
     text-align: center;
 }
 
+// A refusal stays in sight when the dialog is scrolled down to the button that caused it.
+.wo-dialog .wo-error {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+// The message and the button "Send to Workshop" are scrolled into sight together, with a little space under them.
+.wo-dialog .wo-send-end {
+    scroll-margin: 1rem;
+}
+
+// On a phone the path has a line of its own: beside its step and picture only a few letters of it were left.
+.wo-file-row {
+    flex-wrap: wrap;
+
+    .wo-file-path {
+        flex: 1 1 260px;
+        width: auto;
+    }
+}
+
 // The picture of a design beside its path in the send dialog (the shop's request of 19/12/2026).
 .wo-file-thumb img {
     height: 46px;

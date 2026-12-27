@@ -7,9 +7,9 @@ import { usePos } from "@point_of_sale/app/store/pos_hook";
 import { makeAwaitable } from "@point_of_sale/app/store/make_awaitable_dialog";
 import { SelectionPopup } from "@point_of_sale/app/utils/input_popups/selection_popup";
 import { TextInputPopup } from "@point_of_sale/app/utils/input_popups/text_input_popup";
-import { callWo, errorMessage, formatDay, phoneBeside } from "../common";
+import { callWo, errorMessage, formatDay, isFinished, oneAtATime, phoneBeside } from "../common";
 import { CopyPhone } from "../copy_phone";
-import { askYesNo } from "../dialogs/ask";
+import { askYesNo, showDialog } from "../dialogs/ask";
 import { assignDelivery } from "../dialogs/delivery_popup";
 import { FollowupPopup } from "../dialogs/followup_popup";
 import { OrderDetailsPopup } from "../dialogs/order_details_popup";
@@ -27,6 +27,7 @@ const ORDER_STAGES = [
 ];
 const NEEDS = { key: "needs", label: _t("Needs Action") };
 const FOLLOWUPS = { key: "followups", label: _t("Follow-ups") };
+const FINISHED = { key: "finished", label: _t("Finished Orders") };
 
 export class OrdersList extends Component {
     static template = "shop_work_order.OrdersList";
@@ -41,6 +42,8 @@ export class OrdersList extends Component {
         this.service = useService("shop_work_order.state");
         this.shared = useState(this.service.state);
         this.state = useState({ stage: "all", query: "", results: null });
+        this.once = oneAtATime();
+        this.searches = 0;
     }
 
     // ----- what to show -----------------------------------------------------
@@ -63,7 +66,7 @@ export class OrdersList extends Component {
         const all = orders.reduce((total, stage) => total + stage.count, followups.count);
         return [
             { key: "all", label: _t("All"), count: all },
-            { ...NEEDS, count: this.alerts.length },
+            { ...NEEDS, count: this.needsEntries.length },
             ...orders,
             followups,
         ];
@@ -110,8 +113,14 @@ export class OrdersList extends Component {
             return { key, type, card, staged, alerts: due.get(key) || [] };
         };
         if (this.state.results) {
-            return [{ key: "results", entries: this.state.results.map((card) => entry("order", card, true)) }]
-                .filter((section) => section.entries.length);
+            // What waits for someone comes first: a regular customer has many finished orders.
+            const { orders, followups } = this.state.results;
+            const found = (cards) => cards.map((card) => entry("order", card, true));
+            return [
+                { key: "results", entries: found(orders.filter((card) => !isFinished(card))) },
+                { ...FOLLOWUPS, entries: followups.map((card) => entry("followup", card)) },
+                { ...FINISHED, entries: found(orders.filter(isFinished)) },
+            ].filter((section) => section.entries.length);
         }
         const byStage = ORDER_STAGES.map((stage) => ({
             ...stage, entries: this.ordersIn(stage.key).map((card) => entry("order", card)),
@@ -136,6 +145,16 @@ export class OrdersList extends Component {
             return _t("No open follow-ups.");
         }
         return _t("No orders here.");
+    }
+
+    /** A list that is not complete says so (the check of 24/12/2026). */
+    get missingText() {
+        if (this.state.results) {
+            const { more } = this.state.results;
+            return more ? _t("%s more orders were found. Write more of the name or the number.", more) : "";
+        }
+        const hidden = [NEEDS.key, FOLLOWUPS.key].includes(this.state.stage) ? 0 : this.shared.summary?.hidden_orders;
+        return hidden ? _t("%s more open orders are not in this list. Use the search.", hidden) : "";
     }
 
     formatTime(value) {
@@ -169,8 +188,12 @@ export class OrdersList extends Component {
 
     async search() {
         const query = this.state.query.trim();
+        const turn = ++this.searches;
         try {
-            this.state.results = query ? await callWo(this.pos, "wo_search", [query]) : null;
+            const results = query ? await callWo(this.pos, "wo_find", [query]) : null;
+            if (turn === this.searches) { // not an earlier search that was answered later
+                this.state.results = results;
+            }
         } catch (error) {
             this.notification.add(errorMessage(error), { type: "danger" });
         }
@@ -196,7 +219,7 @@ export class OrdersList extends Component {
     }
 
     openOrder(id) {
-        this.dialog.add(OrderDetailsPopup, { workOrderId: id, onChange: () => this.refresh() });
+        return showDialog(this.dialog, OrderDetailsPopup, { workOrderId: id, onChange: () => this.refresh() });
     }
 
     /** A delivery receipt that nobody has assigned yet (criterion 42). */
@@ -210,7 +233,7 @@ export class OrdersList extends Component {
     // ----- follow-up cards (spec 7.2) --------------------------------------
 
     followup(card) {
-        this.dialog.add(FollowupPopup, { card, onSaved: () => this.refresh() });
+        return showDialog(this.dialog, FollowupPopup, { card, onSaved: () => this.refresh() });
     }
 
     async findPartner(id) {

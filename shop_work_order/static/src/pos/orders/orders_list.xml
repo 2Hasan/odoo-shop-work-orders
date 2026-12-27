@@ -23,12 +23,13 @@
             </div>
 
             <div class="wo-sections">
+                <div t-if="missingText" class="alert alert-info mb-0" role="status" t-esc="missingText"/>
                 <div t-if="!sections.length" class="wo-empty" t-esc="emptyText"/>
                 <section t-foreach="sections" t-as="section" t-key="section.key" class="wo-section" t-att-data-section="section.key">
                     <h5 t-if="section.label" class="wo-section-title" t-esc="section.label"/>
                     <t t-foreach="section.entries" t-as="entry" t-key="entry.key">
                         <OrderCard t-if="entry.type === 'order'" card="entry.card" alerts="entry.alerts"
-                                   staged="entry.staged" onOpen="() => this.openOrder(entry.card.id)"/>
+                                   staged="entry.staged" onOpen="() => this.once(() => this.openOrder(entry.card.id))"/>
 
                         <div t-elif="entry.type === 'device'" class="wo-device-alert">
                             <i class="fa fa-fw fa-plug"/> <b t-esc="entry.text"/>: <t t-esc="entry.names.join(', ')"/>
@@ -38,7 +39,7 @@
                             <div class="wo-entry-title"><span dir="auto" t-esc="entry.alert.partner or entry.alert.subject"/></div>
                             <div class="wo-alert-line" t-esc="entry.alert.text"/>
                             <div class="wo-entry-actions">
-                                <button class="btn btn-primary" t-on-click="() => this.openDelivery(entry.alert)">Open</button>
+                                <button class="btn btn-primary" t-on-click="() => this.once(() => this.openDelivery(entry.alert))">Open</button>
                             </div>
                         </div>
 
@@ -57,11 +58,11 @@
                                 <span t-if="entry.card.no_reply_count">No reply: <t t-esc="entry.card.no_reply_count"/></span>
                             </div>
                             <div class="wo-entry-actions">
-                                <button class="btn btn-primary" t-on-click="() => this.convert(entry.card)">Convert to Order</button>
-                                <button class="btn btn-secondary" t-on-click="() => this.followup(entry.card)">Follow-up</button>
-                                <button class="btn btn-secondary" t-on-click="() => this.noReply(entry.card)">No reply</button>
-                                <button class="btn btn-secondary" t-on-click="() => this.sample(entry.card)">Sample Work Order</button>
-                                <button class="btn btn-secondary" t-on-click="() => this.closeCard(entry.card)">Close</button>
+                                <button class="btn btn-primary" t-on-click="() => this.once(() => this.convert(entry.card))">Convert to Order</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.once(() => this.followup(entry.card))">Follow-up</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.once(() => this.noReply(entry.card))">No reply</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.once(() => this.sample(entry.card))">Sample Work Order</button>
+                                <button class="btn btn-secondary" t-on-click="() => this.once(() => this.closeCard(entry.card))">Close</button>
                             </div>
                         </div>
                     </t>

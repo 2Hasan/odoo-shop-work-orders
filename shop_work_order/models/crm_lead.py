@@ -39,7 +39,8 @@ class CrmLead(models.Model):
         note = (note or '').strip()
         body = _("No reply: %s", note) if note else _("No reply")
         self.message_post(message_type='comment', subtype_xmlid='mail.mt_note', body=body)
-        return self.no_reply_count >= self.env['shop.work.config']._param('suggest_close_no_reply')
+        enough = self.env['shop.work.config']._param('suggest_close_no_reply')
+        return bool(enough) and self.no_reply_count >= enough  # 0: never suggest it
 
     @api.model
     def _wo_create(self, partner, summary, next_at, waiting_on):

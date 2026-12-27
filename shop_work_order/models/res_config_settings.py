@@ -1,9 +1,12 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
+import re
 from datetime import time
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError
 from odoo.addons.base.models.res_partner import _tz_get
+
+from .pos_service import ARABIC_INDIC_DIGITS
 
 # Defaults from spec 5.7. Stored in ir.config_parameter as shop_work_order.<key>.
 DEFAULTS = {
@@ -17,6 +20,8 @@ DEFAULTS = {
     'beep_interval_seconds': 10,
     'handover_times': '16:45',
 }
+# A time as people type it: "16:45", "4:45 PM", "4 pm", "٤:٤٥ م".
+TYPED_TIME = re.compile(r'(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?|ص\S*|م\S*)?', re.IGNORECASE)
 
 
 class ShopWorkConfig(models.AbstractModel):
@@ -29,7 +34,10 @@ class ShopWorkConfig(models.AbstractModel):
         value = self.env['ir.config_parameter'].sudo().get_param('shop_work_order.%s' % key)
         if value in (None, False, ''):
             return default
-        return int(value) if isinstance(default, int) else value
+        try:
+            return int(value) if isinstance(default, int) else value
+        except ValueError:
+            return default  # typed by hand in the system parameters
 
     @api.model
     def _reminder_categ_ids(self):
@@ -39,18 +47,30 @@ class ShopWorkConfig(models.AbstractModel):
         return self.env['pos.category'].sudo().browse(ids).exists()
 
     @api.model
+    def _parse_time(self, text):
+        """The time in a text such as "16:45" or "4:45 PM"; None when it is not one."""
+        match = TYPED_TIME.fullmatch(text.translate(ARABIC_INDIC_DIGITS))
+        if not match or not (match[2] or match[3]):  # "4" may be the morning or the afternoon
+            return None
+        hour, minute = int(match[1]), int(match[2] or 0)
+        if match[3]:
+            if not 1 <= hour <= 12:
+                return None
+            hour = hour % 12 + (12 if match[3][0] in 'pPم' else 0)
+        return time(hour, minute) if hour < 24 and minute < 60 else None
+
+    @api.model
+    def _parse_handover_times(self, text):
+        """The times in a list such as "16:45, 9:30 PM", in order, and the parts that are not a time."""
+        parts = [part.strip() for part in re.split(r'[,،;؛\n]', text or '') if part.strip()]
+        times = {part: self._parse_time(part) for part in parts}
+        return (sorted({value for value in times.values() if value is not None}),
+                [part for part, value in times.items() if value is None])
+
+    @api.model
     def _handover_times(self):
-        times = []
-        for part in self._param('handover_times').split(','):
-            part = part.strip()
-            if not part:
-                continue
-            try:
-                hours, minutes = part.split(':')
-                times.append(time(int(hours), int(minutes)))
-            except ValueError:
-                raise ValidationError(_("Invalid handover time: %s") % part)
-        return times
+        """A part that is not a time is left out: it must not stop the till (the check of 24/12/2026)."""
+        return self._parse_handover_times(self._param('handover_times'))[0]
 
 
 class ResConfigSettings(models.TransientModel):
@@ -72,9 +92,12 @@ class ResConfigSettings(models.TransientModel):
 
     @api.model
     def get_values(self):
-        # config_parameter= does not support a Many2many, so this field is read and written here.
+        # config_parameter= does not support a Many2many and does not check the handover times, so these fields
+        # are read and written here.
         values = super().get_values()
-        values['wo_reminder_categ_ids'] = [(6, 0, self.env['shop.work.config']._reminder_categ_ids().ids)]
+        config = self.env['shop.work.config']
+        values['wo_reminder_categ_ids'] = [(6, 0, config._reminder_categ_ids().ids)]
+        values['wo_handover_times'] = ', '.join(t.strftime('%H:%M') for t in config._handover_times())
         values['wo_timezone'] = self.env['shop.work.shop.hours']._shop_calendar().tz
         return values
 
@@ -120,18 +143,37 @@ class ResConfigSettings(models.TransientModel):
         string='Station beeps', default=10,
         config_parameter='shop_work_order.beep_interval_seconds',
     )
-    wo_handover_times = fields.Char(
-        string='Shift handover', default='16:45',
-        config_parameter='shop_work_order.handover_times',
-    )
+    wo_handover_times = fields.Char(string='Shift handover')
 
     def set_values(self):
         """The shop has one clock, the time zone of its hours calendar. The company's own calendar is never
         changed, because HR may use it (spec 5.7)."""
         super().set_values()
+        params = self.env['ir.config_parameter'].sudo()
         for settings in self:
-            self.env['ir.config_parameter'].sudo().set_param(
+            params.set_param(
                 'shop_work_order.reminder_categ_ids', ','.join(map(str, settings.wo_reminder_categ_ids.ids)))
+            settings._set_handover_times(params)
+            settings._set_zeros(params)
             calendar = settings.env['shop.work.shop.hours']._shop_calendar()
             if settings.wo_timezone and calendar != settings.company_id.resource_calendar_id:
                 calendar.tz = settings.wo_timezone
+
+    def _set_handover_times(self, params):
+        times, wrong = self.env['shop.work.config']._parse_handover_times(self.wo_handover_times)
+        if wrong:
+            raise UserError(_("Shift handover: “%s” is not a time. Write the times like this: 16:45, 21:30",
+                              ', '.join(wrong)))
+        # An empty parameter would bring the default back, so an emptied field is saved as "off".
+        params.set_param('shop_work_order.handover_times', ', '.join(t.strftime('%H:%M') for t in times) or 'off')
+
+    def _set_zeros(self, params):
+        """Odoo saves the number 0 as "no value", and the default came back (the check of 24/12/2026)."""
+        for name, field in self._fields.items():
+            key = getattr(field, 'config_parameter', None) or ''
+            if field.type != 'integer' or not key.startswith('shop_work_order.'):
+                continue
+            if self[name] < 0:
+                raise UserError(_("%s: write 0 or more.", field._description_string(self.env)))
+            if not self[name]:
+                params.set_param(key, '0')

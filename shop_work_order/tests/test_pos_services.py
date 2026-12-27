@@ -108,7 +108,7 @@ class TestPosServices(WorkOrderPosCommon):
         order = self._sync(self._wo_order_data())
         work_order = self._wo_for(order)
         work_order.location_id = self.env.ref('shop_work_order.location_shelf_1')
-        found = self.pos.with_user(self.pos_user).wo_search('0551234567')
+        found = self.pos.with_user(self.pos_user).wo_find('0551234567')['orders']
         row = next(card for card in found if card['id'] == work_order.id)
         self.assertEqual(row['location'], 'Shelf 1')
         self.assertIn('amount_due', row)
@@ -120,7 +120,7 @@ class TestPosServices(WorkOrderPosCommon):
         for item in work_order.item_ids:
             self.env['shop.work.step'].create({'item_id': item.id, 'station_id': self.printing.id, 'group': 1})
         service = self.pos.with_user(self.pos_user)
-        card = service.wo_search(work_order.name)[0]
+        card = service.wo_find(work_order.name)['orders'][0]
         self.assertEqual(card['items'], [
             {'name': 'Sticker', 'qty': 2.0, 'picked_up': False, 'steps': []},
             {'name': 'Card', 'qty': 5.0, 'picked_up': False, 'steps': []}])
@@ -152,7 +152,7 @@ class TestPosServices(WorkOrderPosCommon):
         self.assertNotIn(theirs.id, shown)
         self.assertNotIn(theirs.id, [alert.get('order_id') for alert in summary['alerts']])
         self.assertNotIn('Theirs', [card['name'] for card in summary['followups']])
-        self.assertNotIn(theirs.id, [card['id'] for card in service.wo_search(self.partner.name)])
+        self.assertNotIn(theirs.id, [card['id'] for card in service.wo_find(self.partner.name)['orders']])
         self.assertEqual(service.wo_due_count('2026-12-20'), 1)
 
     def test_details_show_the_note(self):
@@ -166,8 +166,8 @@ class TestPosServices(WorkOrderPosCommon):
         pos = self.pos.with_user(self.pos_user)
         self.assertEqual(pos.wo_find_or_create_customer('33445566')['id'], partner.id)
         order = self.env['shop.work.order'].create({'partner_id': partner.id, 'pickup_datetime': NEXT_AT})
-        self.assertIn(order.id, [card['id'] for card in pos.wo_search('33445566')])
-        self.assertIn(order.id, [card['id'] for card in pos.wo_search('formatted')])
+        self.assertIn(order.id, [card['id'] for card in pos.wo_find('33445566')['orders']])
+        self.assertIn(order.id, [card['id'] for card in pos.wo_find('formatted')['orders']])
 
     def test_last_summary_is_not_replaced_by_no_reply(self):
         """Spec 7.2: 'Convert to Order' takes the latest summary, not the latest chatter line."""

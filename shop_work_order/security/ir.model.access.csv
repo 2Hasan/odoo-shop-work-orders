@@ -23,3 +23,11 @@ access_shop_work_order_sales,shop.work.order sales,model_shop_work_order,sales_t
 access_shop_work_create_wizard_user,shop.work.create.wizard user,model_shop_work_create_wizard,base.group_user,1,1,1,1
 access_shop_work_todays_line_manager,shop.work.todays.line manager,model_shop_work_todays_line,point_of_sale.group_pos_manager,1,1,1,1
 access_shop_work_order_invoice,shop.work.order invoice,model_shop_work_order,account.group_account_invoice,1,0,1,0
+access_shop_work_item_sales,shop.work.item sales,model_shop_work_item,sales_team.group_sale_salesman,1,0,0,0
+access_shop_work_step_sales,shop.work.step sales,model_shop_work_step,sales_team.group_sale_salesman,1,0,0,0
+access_shop_work_station_sales,shop.work.station sales,model_shop_work_station,sales_team.group_sale_salesman,1,0,0,0
+access_shop_work_location_sales,shop.work.location sales,model_shop_work_location,sales_team.group_sale_salesman,1,0,0,0
+access_shop_work_item_invoice,shop.work.item invoice,model_shop_work_item,account.group_account_invoice,1,0,0,0
+access_shop_work_step_invoice,shop.work.step invoice,model_shop_work_step,account.group_account_invoice,1,0,0,0
+access_shop_work_station_invoice,shop.work.station invoice,model_shop_work_station,account.group_account_invoice,1,0,0,0
+access_shop_work_location_invoice,shop.work.location invoice,model_shop_work_location,account.group_account_invoice,1,0,0,0

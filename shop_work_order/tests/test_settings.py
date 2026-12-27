@@ -1,7 +1,6 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
 from datetime import time
 
-from odoo.exceptions import ValidationError
 from odoo.tests import Form, TransactionCase, tagged
 
 
@@ -65,7 +64,7 @@ class TestSettings(TransactionCase):
     def test_handover_times_default(self):
         self.assertEqual(self.config._handover_times(), [time(16, 45)])
 
-    def test_handover_times_invalid_raises(self):
-        self.params.set_param('shop_work_order.handover_times', '25:00')
-        with self.assertRaises(ValidationError):
-            self.config._handover_times()
+    def test_handover_times_invalid_is_left_out(self):
+        """The settings page refuses it (test_audit_fixes.py); one saved before must not stop the till."""
+        self.params.set_param('shop_work_order.handover_times', '25:00, 22:00')
+        self.assertEqual(self.config._handover_times(), [time(22, 0)])

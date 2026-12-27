@@ -103,7 +103,7 @@ class TestPhone(TransactionCase):
     def _assert_search(self, order, *queries):
         for query in queries:
             with self.subTest(query=query):
-                self.assertIn(order.id, [card['id'] for card in self.pos.wo_search(query)])
+                self.assertIn(order.id, [card['id'] for card in self.pos.wo_find(query)['orders']])
 
     def test_orders_screen_search(self):
         order = self._order(self._customer(phone='+973 3344 5566'))

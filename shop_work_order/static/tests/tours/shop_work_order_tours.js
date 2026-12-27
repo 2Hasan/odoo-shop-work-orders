@@ -142,6 +142,16 @@ addTour("shop_work_order_ordinary_sale", () => [
     ProductScreen.isShown(),
 ]);
 
+/* The check of 24/12/2026: without its settings the POS asked nothing about work orders and deliveries, and said
+   nothing about it. The sale still goes through. */
+addTour("shop_work_order_settings_unreadable", () => [
+    openRegister(),
+    see(`.o_notification:contains("work order settings"):contains("The settings are broken")`),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    pay(),
+    ReceiptScreen.receiptIsThere(),
+]);
+
 // ----- criteria 2 and 3: customer required, then a work order in design ----
 
 const workOrderSale = (t) => [
@@ -233,12 +243,23 @@ const numbersInArabic = () => [
                 expectTrue("the ticket has the order number", ticket.includes("WO-"));
                 // The shop's decision of 19/12/2026: the workshop does not need the customer's number.
                 expectTrue("the ticket has no customer phone", !/3900\s?1122/.test(ticket));
+                // Read from right to left: the arrow points to the next station, and a path is not turned around.
+                expectTrue(`the arrow points to the left in: ${ticket}`, ticket.includes("] ← [") && !ticket.includes("→"));
+                const path = document.querySelector(".wo-ticket [dir='ltr']");
+                expectTrue("the path reads from left to right", path && path.textContent === "Z:\\jobs\\sign.pdf");
                 document.body.dataset.ticketChecked = "yes";
             };
         },
     },
     dialogButton("إعادة الطباعة"),
     see("body[data-ticket-checked]"),
+    closeDialog(),
+    // An approved order, in the send dialog.
+    edit(`${ACTIVE} input[type="search"]`, "شركة النور"),
+    click(`${ACTIVE} input[type="search"] + button`),
+    click(`${ACTIVE} .wo-order-card:contains("شركة النور")`),
+    see(`${ACTIVE} .wo-state:contains("وافق العميل")`),
+    see(`${ACTIVE} .wo-send .wo-route:contains("←"):not(:contains("→"))`),
 ];
 
 addTour("shop_work_order_sale", () => workOrderSale(ENGLISH));
@@ -276,7 +297,22 @@ addTour("shop_work_order_convert", () => [
     click(".wo-followup-button"),
     // A new number: the customer is created on the server and is not in the POS yet.
     edit(`${ACTIVE} input[type="tel"]`, "39998877"),
+    // The check of 24/12/2026: a card without a word and a time already gone were both accepted.
+    dialogButton("Save"),
+    see(`${ACTIVE} .alert:contains("Write what the customer wants.")`),
     edit(`${ACTIVE} textarea`, "200 stickers for Sunday"),
+    {
+        content: "a time that has passed",
+        trigger: `${ACTIVE} input[type="datetime-local"]`,
+        run: () => {
+            const field = document.querySelector(`${ACTIVE} input[type="datetime-local"]`);
+            field.value = "2020-01-01T10:00";
+            field.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+    },
+    see(`${ACTIVE} .wo-chosen-time`),
+    dialogButton("Save"),
+    see(`${ACTIVE} .alert:contains("Choose a time in the future.")`),
     quickTime("Tomorrow 10 AM"),
     dialogButton("Save"),
     click(".shop-work-orders-button"),
@@ -389,6 +425,8 @@ const approveDesign = () => [
     see(`${ACTIVE}:not(:has(.wo-send))`),
     dialogButton("Customer Approved"),
     see(`${ACTIVE} .wo-send`),
+    // It waits for us now, not for the customer (the check of 24/12/2026).
+    see(`${ACTIVE} .wo-state[data-state="approval"]:contains("Customer Approved")`),
 ];
 
 /** The browser's print dialog would block the tour, so the printed ticket is kept as text instead. */
@@ -494,6 +532,100 @@ addTour("shop_work_order_routes", () => [
     see(`body[data-ticket*="CO2 Laser: Z:\\\\jobs\\\\cut.dxf"]`),
 ]);
 
+const pathIs = (value) => ({
+    content: `the path ${value} is in the send dialog`,
+    trigger: `${ACTIVE} .wo-file-row .wo-file-path`,
+    run: () => {
+        const fields = [...document.querySelectorAll(`${ACTIVE} .wo-file-path`)];
+        expectTrue(`the path ${value}`, fields.some((field) => field.value === value));
+    },
+});
+
+/* The check of 24/12/2026: Mark urgent, Changes Requested, Back, X and Escape lost the routes and paths typed in
+   the send dialog; and its messages were at the top, far above the button. */
+addTour("shop_work_order_typed_work", () => [
+    openRegister(),
+    openFromTab("Awaiting Approval", "Tour Customer"),
+    see(`${ACTIVE} .wo-state:contains("Customer Approved")`),
+    dialogButton("Send to Workshop"),
+    see(`${ACTIVE} .wo-send-error:contains("Door sign")`),
+    station("Printing"),
+    dialogButton("Add file path"),
+    edit(`${ACTIVE} .wo-file-row:eq(0) .wo-file-path`, "Z:\\jobs\\door.pdf"),
+    // The order is read again from the server.
+    dialogButton("Mark urgent"),
+    see(`${ACTIVE} button:contains("Not urgent")`),
+    see(`${ACTIVE} .wo-item:eq(0) .wo-route:contains("Printing")`),
+    pathIs("Z:\\jobs\\door.pdf"),
+    // Closed with X: saved, not sent.
+    closeDialog(),
+    see(`.o_notification:contains("not sent to the workshop yet")`),
+    click(`${ACTIVE} .wo-order-card:contains("Tour Customer")`),
+    see(`${ACTIVE} .wo-item:eq(0) .wo-route:contains("Printing")`),
+    pathIs("Z:\\jobs\\door.pdf"),
+    // Nothing typed since: it closes without a word.
+    click(`${ACTIVE} .modal-footer button:contains("Back")`),
+    click(`${ACTIVE} .wo-order-card:contains("Tour Customer")`),
+    // A path whose step was deleted belongs to nothing: it is not dropped in silence.
+    dialogButton("Add file path"),
+    { content: "link it to the printing step", trigger: `${ACTIVE} .wo-file-row:eq(1) .wo-file-target`,
+      run: "selectByLabel Printing" },
+    edit(`${ACTIVE} .wo-file-row:eq(1) .wo-file-path`, "Z:\\jobs\\back.pdf"),
+    click(`${ACTIVE} .wo-item:eq(0) .wo-route button[aria-label="Delete"]`),
+    closeDialog(),
+    dialogTitle("Close without saving?"),
+    dialogButton("No"),
+    pathIs("Z:\\jobs\\back.pdf"),
+    station("Gluing"),
+    { content: "link it to the new step", trigger: `${ACTIVE} .wo-file-row:eq(1) .wo-file-target`,
+      run: "selectByLabel Gluing & Assembly" },
+    // The customer asks for changes: the work done so far is there after the next approval.
+    edit(`${ACTIVE} input[placeholder="What changes did the customer ask for?"]`, "Larger letters"),
+    dialogButton("Changes Requested"),
+    approveDesign(),
+    see(`${ACTIVE} .wo-item:eq(0) .wo-route:contains("Gluing")`),
+    pathIs("Z:\\jobs\\back.pdf"),
+]);
+
+/** The whole part is inside the area of the dialog that scrolls. */
+function isInSight(selector) {
+    const [part, area] = [selector, `${ACTIVE} .modal-body`].map((s) => document.querySelector(s).getBoundingClientRect());
+    return part.top >= area.top - 1 && part.bottom <= area.bottom + 1;
+}
+
+/* Seen on the screen on 25/12/2026: the message pushed its button down, and in a long order they were out of sight. */
+addTour("shop_work_order_send_message", () => [
+    openRegister(),
+    openFromTab("Awaiting Approval", "Tour Customer"),
+    {
+        content: "scroll just far enough to press the button",
+        trigger: `${ACTIVE} .wo-send .btn-success`,
+        run: () => document.querySelector(`${ACTIVE} .wo-send .btn-success`).scrollIntoView({ block: "end" }),
+    },
+    dialogButton("Send to Workshop"),
+    {
+        content: "the message and its button are in sight",
+        trigger: `${ACTIVE} .wo-send-error:contains("Door sign"):contains("Roll-up banner")`,
+        run: () => {
+            for (const part of [".wo-send-error", ".btn-success"]) {
+                expectTrue(`${part} is out of sight`, isInSight(`${ACTIVE} .wo-send ${part}`));
+            }
+        },
+    },
+]);
+
+/* After five minutes without a touch Odoo shows its screen saver, and closes every dialog without asking. */
+addTour("shop_work_order_screen_saver", () => [
+    openRegister(),
+    openFromTab("Awaiting Approval", "Tour Customer"),
+    station("Printing"),
+    { content: "nobody touches the till for five minutes",
+      trigger: `${ACTIVE} .wo-item:eq(0) .wo-route:contains("Printing")`,
+      run: () => window.posmodel.showScreen("SaverScreen") },
+    see(`.o_notification:contains("WO-"):contains("not sent to the workshop yet")`),
+    see("body:not(:has(.modal)) .login-overlay"),
+]);
+
 /* The shop's requests of 19/12/2026: the finished part is taken first; the order leaves only paid. */
 addTour("shop_work_order_partial", () => [
     openRegister(),
@@ -520,7 +652,18 @@ addTour("shop_work_order_ready", () => [
     dialogButton("Shelf 1"),
     dialogButton("Contacted"),
     see(`${ACTIVE}:not(:has(button:contains("Contacted")))`),
+    // The check of 24/12/2026: one tap on the wrong order closed it, with no way back.
     dialogButton("Picked Up"),
+    see(`${ACTIVE} .modal-title:contains("WO-"):contains("Tour Customer")`),
+    dialogButton("No"),
+    stateIs("ready"),
+    dialogButton("Picked Up"),
+    dialogButton("Yes"),
+    stateIs("done"),
+    dialogButton("Back to Ready"),
+    stateIs("ready"),
+    dialogButton("Picked Up"),
+    dialogButton("Yes"),
     stateIs("done"),
 ]);
 
@@ -542,6 +685,8 @@ addTour("shop_work_order_delivery_path", () => [
     confirmTime(),
     dialogButton("Out for Delivery"),
     dialogButton("Delivered"),
+    see(`${ACTIVE} .modal-body:contains("Did the order reach the customer?")`),
+    dialogButton("Yes"),
     stateIs("done"),
 ]);
 
@@ -611,6 +756,18 @@ addTour("shop_work_order_panel", () => [
             }
         },
     },
+    {
+        content: "the number is what the list shows, on both buttons (the check of 24/12/2026)",
+        trigger: `${PANEL} .wo-section[data-section="needs"]`,
+        run: () => {
+            const number = (selector) => Number(document.querySelector(selector).textContent);
+            const shown = document.querySelectorAll(
+                `${PANEL} .wo-section[data-section="needs"] > :is(.card, .wo-device-alert)`).length;
+            expectTrue(`the stage button says ${shown}`,
+                number(`${PANEL} .wo-stage[data-stage="needs"] .wo-stage-count`) === shown);
+            expectTrue(`the Orders button says ${shown}`, number(".shop-work-orders-button .badge") === shown);
+        },
+    },
     // One stage at a time.
     click(`${PANEL} .wo-stage[data-stage="ready"]`),
     see(`${PANEL}:not(:contains("Vinyl letters")) .wo-order-card:contains("Set location")`),
@@ -621,6 +778,22 @@ addTour("shop_work_order_panel", () => [
     click(`${PANEL} input[type="search"] + button`),
     see(`${PANEL} .wo-section[data-section="results"] .wo-order-card:contains("Vinyl letters")`),
     see(`.order-container .orderline:contains("Plain Card"):contains("1.00")`),
+    // The customer's follow-up card is found with the orders, by its words too (the check of 24/12/2026).
+    see(`${PANEL} .wo-section[data-section="followups"] .wo-followup-card:contains("Wants a sign")`),
+    see(`${PANEL} .wo-section[data-section="finished"] .wo-section-title:contains("Finished Orders")`),
+    {
+        content: "what waits for someone comes before what is finished (seen on the screen on 25/12/2026)",
+        trigger: `${PANEL} .wo-section[data-section="finished"] .wo-order-card:contains("Old banner")`,
+        run: () => {
+            const lists = [...document.querySelectorAll(`${PANEL} .wo-section`)].map((part) => part.dataset.section);
+            expectTrue(`the lists are ${lists}`, String(lists) === "results,followups,finished");
+        },
+    },
+    edit(`${PANEL} input[type="search"]`, "a sign"),
+    click(`${PANEL} input[type="search"] + button`),
+    see(`${PANEL}:not(:has(.wo-order-card)) .wo-followup-card:contains("Wants a sign")`),
+    edit(`${PANEL} input[type="search"]`, "1112222"),
+    click(`${PANEL} input[type="search"] + button`),
     // A tap on the card opens the order, with what was asked for.
     click(`${PANEL} .wo-order-card:contains("Vinyl letters")`),
     stateIs("design"),
@@ -660,6 +833,34 @@ addTour("shop_work_order_laptop", () => [
     click(".shop-work-orders-button"),
     dialogTitle("Orders"),
     see(`${ACTIVE} .wo-section:eq(0) .wo-order-card:contains("Set location")`),
+    {
+        content: "Enter on the Copy button copies; it does not open the order too (the check of 24/12/2026)",
+        trigger: `${ACTIVE} .wo-order-card .wo-copy-phone-button`,
+        run: async () => {
+            const button = document.querySelector(`${ACTIVE} .wo-order-card .wo-copy-phone-button`);
+            button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            expectTrue("no order was opened", !document.querySelector(".modal .wo-state"));
+        },
+    },
+    {
+        content: "a double tap opens the order once",
+        trigger: `${ACTIVE} .wo-order-card:contains("Vinyl letters")`,
+        run: ({ anchor }) => {
+            anchor.click();
+            anchor.click();
+        },
+    },
+    stateIs("design"),
+    {
+        content: "one dialog",
+        trigger: "body",
+        run: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            expectTrue("one order dialog", document.querySelectorAll(".modal .wo-state").length === 1);
+        },
+    },
+    closeDialog(),
     // "No reply" keeps a note of what happened on the call (the shop's request of 19/12/2026).
     click(`${ACTIVE} .wo-followup-card:contains("Wants a sign") button:contains("No reply")`),
     dialogTitle("No reply"),

@@ -1,8 +1,10 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
 import re
 from datetime import timedelta
+from unittest import mock
 
-from odoo import fields
+from odoo import api, fields
+from odoo.exceptions import UserError
 from odoo.tests import tagged
 
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
@@ -36,6 +38,13 @@ class PosTourCommon(TestPointOfSaleHttpCommon):
             'name': name, 'list_price': 10.0, 'available_in_pos': True, 'taxes_id': False,
         }, **values))
 
+    def _unpaid_invoice(self, partner, amount):
+        self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': partner.id,
+            'invoice_line_ids': [(0, 0, {
+                'name': 'Earlier work', 'quantity': 1, 'price_unit': amount, 'tax_ids': False})],
+        }).action_post()
+
     def _open_order(self, days=2):
         return self.env['shop.work.order'].create({
             'partner_id': self.customer.id,
@@ -57,11 +66,12 @@ class PosTourCommon(TestPointOfSaleHttpCommon):
         design.note = 'Matt black'
         self.env['shop.work.item'].create({'work_order_id': design.id, 'name': 'Vinyl letters', 'qty': 12})
         ready = self._open_order()
+        # Named by the number, as the shop often does. The number is on the card once.
+        by_number = self.env['res.partner'].create({'name': '33445566', 'phone': '+973 3344 5566'})
         ready.write({
-            'state': 'ready', 'ready_at': fields.Datetime.now(), 'pay_later_amount': 12.5,
-            # Named by the number, as the shop often does. The number is on the card once.
-            'partner_id': self.env['res.partner'].create({'name': '33445566', 'phone': '+973 3344 5566'}).id,
+            'state': 'ready', 'ready_at': fields.Datetime.now(), 'pay_later_amount': 12.5, 'partner_id': by_number.id,
         })
+        self._unpaid_invoice(by_number, 12.5)
         self.env['shop.work.item'].create({'work_order_id': ready.id, 'name': 'Door sign', 'qty': 1})
         self.env['crm.lead'].sudo()._wo_create(
             self.customer, 'Wants a sign', fields.Datetime.now() - timedelta(hours=1), 'us')
@@ -79,6 +89,9 @@ class TestPosToursFullHD(PosTourCommon):
     def test_tour_orders_panel(self):
         """Decision D14: the open orders are beside the products all the time."""
         design, _ready = self._orders_to_show()
+        finished = self._open_order(days=-30)
+        finished.state = 'done'
+        self.env['shop.work.item'].create({'work_order_id': finished.id, 'name': 'Old banner', 'qty': 1})
         self.start_pos_tour('shop_work_order_panel')
         self.assertEqual(design.state, 'design')
         self.assertTrue(self._work_order_of(self._paid_order()))
@@ -120,6 +133,16 @@ class TestPosTours(PosTourCommon):
         self.assertFalse(self.env['shop.work.order'].search([]))
         self.assertFalse(self.env['shop.work.delivery.link'].search([]))
 
+    def test_tour_settings_cannot_be_read(self):
+        """The check of 24/12/2026: the cashier is told once, and the sale is not stopped."""
+        @api.model
+        def broken(self):  # not a Mock: Odoo takes one for a private method
+            raise UserError('The settings are broken')
+
+        with mock.patch.object(type(self.env['shop.work.pos']), 'wo_config', broken):
+            self.start_pos_tour('shop_work_order_settings_unreadable')
+        self._paid_order()
+
     def _check_work_order_sale(self):
         order = self._paid_order()
         work_order = self._work_order_of(order)
@@ -146,7 +169,21 @@ class TestPosTours(PosTourCommon):
             {'name': 'أحمد', 'phone': '+973 3900 1122'},
             {'name': '+973 3900 1122'},
         ])
-        self._open_order().write({'partner_id': by_name.id, 'state': 'workshop', 'sent_at': fields.Datetime.now()})
+        in_workshop = self._open_order()
+        in_workshop.write({'partner_id': by_name.id, 'state': 'workshop', 'sent_at': fields.Datetime.now()})
+        approved = self._open_order()
+        approved.write({
+            'partner_id': self.env['res.partner'].create({'name': 'شركة النور', 'phone': '+973 3600 7788'}).id,
+            'state': 'approval', 'approved_at': fields.Datetime.now(),
+        })
+        for order in (in_workshop, approved):
+            item = self.env['shop.work.item'].create({
+                'work_order_id': order.id, 'name': 'لوحة', 'file_path': 'Z:\\jobs\\sign.pdf'})
+            for group, name in enumerate(('printing', 'gluing'), start=1):
+                self.env['shop.work.step'].create({
+                    'item_id': item.id, 'group': group,
+                    'station_id': self.env.ref('shop_work_order.station_%s' % name).id,
+                })
         self.env['crm.lead'].sudo()._wo_create(
             by_number, 'يريد لوحة', fields.Datetime.now() - timedelta(days=1), 'customer')
         # The first right-to-left page compiles its styles, which takes longer than the browser waits.
@@ -270,6 +307,36 @@ class TestPosTours(PosTourCommon):
             ])
         self.assertEqual([bool(step.preview_image) for step in item.step_ids], [False, False, True])
 
+    def test_tour_typed_work_is_kept(self):
+        """The check of 24/12/2026: what is typed in the send dialog is on the order, whatever closes it."""
+        order = self._open_order()
+        order.write({'state': 'approval', 'approved_at': fields.Datetime.now()})
+        item = self.env['shop.work.item'].create({'work_order_id': order.id, 'name': 'Door sign'})
+        self.start_pos_tour('shop_work_order_typed_work')
+        self.assertEqual((order.state, order.revision_count, order.urgent), ('approval', 1, True))
+        self.assertEqual(order.item_ids, item)
+        self.assertEqual(item.file_path, 'Z:\\jobs\\door.pdf')
+        self.assertEqual([(step.station_id.name, step.file_path) for step in item.step_ids],
+                         [('Gluing & Assembly', 'Z:\\jobs\\back.pdf')])
+
+    def test_tour_send_message_is_in_sight(self):
+        """Seen on the screen on 25/12/2026: in a long order the message pushed its button down, out of sight."""
+        order = self._open_order()
+        order.write({'state': 'approval', 'approved_at': fields.Datetime.now()})
+        self.env['shop.work.item'].create([{'work_order_id': order.id, 'name': name} for name in (
+            'Door sign', 'Window letters', 'Acrylic box', 'Name badge', 'Roll-up banner')])
+        self.start_pos_tour('shop_work_order_send_message')
+        self.assertEqual(order.state, 'approval')
+
+    def test_tour_screen_saver_keeps_typed_work(self):
+        """The check of 24/12/2026: after five minutes without a touch Odoo closes every dialog without asking."""
+        order = self._open_order()
+        order.write({'state': 'approval', 'approved_at': fields.Datetime.now()})
+        item = self.env['shop.work.item'].create({'work_order_id': order.id, 'name': 'Door sign'})
+        self.start_pos_tour('shop_work_order_screen_saver')
+        self.assertEqual(order.state, 'approval')
+        self.assertEqual(item.step_ids.station_id, self.env.ref('shop_work_order.station_printing'))
+
     def test_tour_partial_pickup(self):
         """The shop's request of 19/12/2026: the stickers are taken now, the box stays in the workshop."""
         order = self._open_order()
@@ -289,11 +356,7 @@ class TestPosTours(PosTourCommon):
     def test_tour_order_waits_for_payment(self):
         """The shop's request of 19/12/2026: an unpaid invoice of the customer keeps the order in the shop."""
         order = self._ready_order()
-        invoice = self.env['account.move'].create({
-            'move_type': 'out_invoice', 'partner_id': self.customer.id,
-            'invoice_line_ids': [(0, 0, {'name': 'Earlier work', 'quantity': 1, 'price_unit': 10.0, 'tax_ids': False})],
-        })
-        invoice.action_post()
+        self._unpaid_invoice(self.customer, 10.0)
         self.start_pos_tour('shop_work_order_owed')
         self.assertEqual(order.state, 'ready')
 

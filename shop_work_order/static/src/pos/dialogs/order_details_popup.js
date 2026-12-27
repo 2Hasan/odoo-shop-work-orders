@@ -1,5 +1,5 @@
 /* Order details by state, with the send dialog and the route builder (spec 7.4). */
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onWillStart, useEffect, useRef, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
@@ -8,8 +8,8 @@ import { makeAwaitable } from "@point_of_sale/app/store/make_awaitable_dialog";
 import { SelectionPopup } from "@point_of_sale/app/utils/input_popups/selection_popup";
 import { TextInputPopup } from "@point_of_sale/app/utils/input_popups/text_input_popup";
 import {
-    callWo, cleanFilePath, errorMessage, FOLLOWUP_TIMES, formatDay, formatLeft, inputToUtc, isFutureLocal,
-    PICKUP_TIMES, STATE_LABELS, utcToInput,
+    callWo, cleanFilePath, errorMessage, FOLLOWUP_TIMES, formatDay, formatLeft, inputToUtc, isFinished,
+    isFutureLocal, nextArrow, oneAtATime, PICKUP_TIMES, stateLabel, utcToInput,
 } from "../common";
 import { CopyPhone } from "../copy_phone";
 import { ItemSteps } from "../orders/order_card";
@@ -24,6 +24,9 @@ const TIME_ACTIONS = {
     set_approval_followup: { field: "followup_at", label: _t("Next follow-up"), quickTimes: FOLLOWUP_TIMES },
     schedule_delivery: { field: "delivery_datetime", label: _t("Agreed delivery time"), quickTimes: PICKUP_TIMES },
 };
+
+/** Odoo closes every dialog when it shows one of these: nobody is at the till to answer a question. */
+const IDLE_SCREENS = ["SaverScreen", "LoginScreen"];
 
 let nextKey = 1;
 
@@ -113,7 +116,12 @@ export class OrderDetailsPopup extends Component {
     setup() {
         this.pos = usePos();
         this.dialog = useService("dialog");
+        this.notification = useService("notification");
         this.printer = useService("printer");
+        this.once = oneAtATime();
+        this.printOnce = oneAtATime(); // apart: a slow printer does not keep the dialog open
+        this.savedWork = ""; // the send dialog as the server has it
+        this.env.dialogData.close = () => this.leave(); // the X and Escape
         this.state = useState({
             detail: null,
             routes: [],
@@ -125,7 +133,15 @@ export class OrderDetailsPopup extends Component {
             timeValue: "",
             partialIds: null, // the items ticked for a partial pickup, while it is open
             error: "",
+            sendError: "", // beside the button "Send to Workshop"
         });
+        // The message pushes its button down: in a long order both were out of sight.
+        const send = useRef("send");
+        useEffect((message) => {
+            if (message) {
+                send.el?.scrollIntoView({ block: "nearest" });
+            }
+        }, () => [this.state.sendError]);
         onWillStart(async () => {
             await this.load();
             this.state.routes = await callWo(this.pos, "wo_routes_list");
@@ -134,6 +150,18 @@ export class OrderDetailsPopup extends Component {
 
     async load() {
         const detail = await callWo(this.pos, "wo_order_detail", [this.props.workOrderId]);
+        const before = this.state.detail;
+        const itemsOf = (order) => JSON.stringify([order.items, order.file_path]);
+        if (before?.can_send && detail.can_send && itemsOf(before) === itemsOf(detail)) {
+            // Another button, such as Mark urgent: what is typed in the send dialog stays (the check of 24/12/2026).
+            this.state.detail = detail;
+            return;
+        }
+        if (before && detail.can_send && this.hasTyped) {
+            this.notification.add(_t("Someone else changed the items of this order. They are shown as saved."), {
+                type: "warning",
+            });
+        }
         this.state.detail = detail;
         this.state.parallelKey = null;
         this.state.items = detail.items.map((item) => {
@@ -160,6 +188,7 @@ export class OrderDetailsPopup extends Component {
                 files,
             });
         });
+        this.savedWork = this.workText();
     }
 
     newItem(values) {
@@ -189,11 +218,15 @@ export class OrderDetailsPopup extends Component {
     }
 
     get stateLabel() {
-        return STATE_LABELS[this.card.state];
+        return stateLabel(this.card);
+    }
+
+    get arrow() {
+        return nextArrow();
     }
 
     get isOpen() {
-        return !["done", "cancel"].includes(this.card.state);
+        return !isFinished(this.card);
     }
 
     get stations() {
@@ -211,14 +244,16 @@ export class OrderDetailsPopup extends Component {
 
     // ----- actions ----------------------------------------------------------
 
-    /** Run server work, then reload. Returns false and shows the message when the server refuses. */
-    async run(work) {
+    /** Run server work, then reload. Returns false and shows the message when the server refuses: at the top, or
+     *  beside the button "Send to Workshop" (place "sendError"). */
+    async run(work, place = "error") {
         this.state.error = "";
+        this.state.sendError = "";
         try {
             await work();
             await this.load();
         } catch (error) {
-            this.state.error = errorMessage(error);
+            this.state[place] = errorMessage(error);
             return false;
         }
         if (this.props.onChange) {
@@ -229,6 +264,27 @@ export class OrderDetailsPopup extends Component {
 
     act(action, payload = {}) {
         return this.run(() => callWo(this.pos, "wo_pos_action", [this.props.workOrderId, action, payload]));
+    }
+
+    /** A button that only tells the server. */
+    tell(action, payload) {
+        this.once(() => this.act(action, payload));
+    }
+
+    /** The order leaves the shop. One tap on the wrong order closed it, so the question names the order and the
+     *  customer (the check of 24/12/2026). */
+    async handOver(action, question) {
+        if (await askYesNo(this.dialog, this.titleText, question)) {
+            await this.act(action);
+        }
+    }
+
+    pickedUp() {
+        return this.handOver("picked_up", _t("Did the customer take the order?"));
+    }
+
+    delivered() {
+        return this.handOver("delivered", _t("Did the order reach the customer?"));
     }
 
     get timeAction() {
@@ -291,6 +347,13 @@ export class OrderDetailsPopup extends Component {
     }
 
     async requestChanges() {
+        if (this.hasTyped) {
+            // The send dialog closes until the next approval: what was typed in it is saved first.
+            this.state.error = this.problemIn(this.filledItems);
+            if (this.state.error || !(await this.run(() => this.saveItems()))) {
+                return;
+            }
+        }
         if (await this.act("changes_requested", { note: this.state.note })) {
             this.state.note = "";
         }
@@ -307,14 +370,13 @@ export class OrderDetailsPopup extends Component {
         this.state.error = "";
         let found = [];
         try {
-            found = await callWo(this.pos, "wo_search", [this.state.sourceQuery]);
+            found = await callWo(this.pos, "wo_search_approved", [this.props.workOrderId, this.state.sourceQuery]);
         } catch (error) {
             this.state.error = errorMessage(error);
             return;
         }
-        found = found.filter((order) => order.id !== this.props.workOrderId);
         if (!found.length) {
-            this.state.error = _t("No earlier order matches this number.");
+            this.state.error = _t("No earlier order that was approved matches this.");
             return;
         }
         const sourceId = await makeAwaitable(this.dialog, SelectionPopup, {
@@ -339,6 +401,11 @@ export class OrderDetailsPopup extends Component {
 
     hasStations(item) {
         return item.routes.some((route) => route.groups.length);
+    }
+
+    nameOf(item) {
+        const place = this.state.items.findIndex((other) => other.key === item.key) + 1;
+        return item.name.trim() || _t("Item %s", place);
     }
 
     /** An order from a receipt: its items are what was sold, nothing is added or deleted. */
@@ -397,6 +464,16 @@ export class OrderDetailsPopup extends Component {
 
     removeFile(item, index) {
         item.files.splice(index, 1);
+    }
+
+    isFilled(file) {
+        return Boolean(cleanFilePath(file.path) || file.image);
+    }
+
+    /** A path or a picture whose step was deleted: it belongs to nothing. */
+    hasLooseFile(item) {
+        const targets = this.fileTargets(item).map((target) => target.value);
+        return item.files.some((file) => this.isFilled(file) && !targets.includes(file.target));
     }
 
     // ----- the picture of each path (the shop's request of 19/12/2026) -----------------
@@ -526,10 +603,16 @@ export class OrderDetailsPopup extends Component {
         }
     }
 
-    // ----- send and print -------------------------------------------------------
+    // ----- save, send and print -------------------------------------------------
 
-    itemsPayload() {
-        return this.state.items.map((item) => ({
+    /** The items, without the rows of "Add item" that are still empty. */
+    get filledItems() {
+        return this.state.items.filter((item) => item.id || item.name.trim() || this.hasStations(item)
+            || item.files.some((file) => this.isFilled(file)));
+    }
+
+    itemsPayload(items) {
+        return items.map((item) => ({
             id: item.id,
             name: item.name.trim(),
             qty: Number(item.qty),
@@ -547,49 +630,138 @@ export class OrderDetailsPopup extends Component {
         }));
     }
 
-    async sendToWorkshop() {
-        if (!this.state.items.length) {
-            this.state.error = _t("Add at least one item before sending to the workshop.");
-            return;
+    workText() {
+        return JSON.stringify(this.itemsPayload(this.filledItems));
+    }
+
+    /** Something was typed in the send dialog since it was read or saved. */
+    get hasTyped() {
+        return this.state.detail.can_send
+            && (this.workText() !== this.savedWork || this.state.items.some((item) => this.hasLooseFile(item)));
+    }
+
+    /** Why these items cannot be saved, or "". */
+    problemIn(items) {
+        for (const item of items) {
+            if (!item.locked && !(item.name.trim() && Number(item.qty) > 0)) {
+                return _t("%s: write the description and the quantity.", this.nameOf(item));
+            }
+            if (this.hasLooseFile(item)) {
+                return _t("%s: choose the step of each file path.", this.nameOf(item));
+            }
         }
-        if (this.state.items.some((item) => !item.name.trim() || !(Number(item.qty) > 0))) {
-            this.state.error = _t("Every item needs a description and a quantity.");
-            return;
+        return "";
+    }
+
+    /** Why the order cannot be sent, or "". The message names the item (the check of 24/12/2026). */
+    get sendProblem() {
+        const { items } = this.state;
+        if (!items.length) {
+            return _t("Add at least one item before sending to the workshop.");
         }
+        const idle = items.filter((item) => !this.hasStations(item));
         // A sold item with no station is not workshop work, such as a design fee.
-        if (this.state.items.some((item) => !item.locked && !this.hasStations(item))) {
-            this.state.error = _t("Every item needs at least one station.");
-            return;
+        const missing = idle.length === items.length ? idle : idle.filter((item) => !item.locked);
+        if (missing.length) {
+            return _t("Choose at least one station: %s", missing.map((item) => this.nameOf(item)).join(", "));
         }
-        if (!this.state.items.some((item) => this.hasStations(item))) {
-            this.state.error = _t("Choose at least one station.");
-            return;
+        const unfinished = items.find((item) => item.routes.length > 1
+            && item.routes.some((route) => !route.groups.length));
+        if (unfinished) {
+            return _t("%s: every route needs at least one station. Delete the empty route.", this.nameOf(unfinished));
         }
-        if (this.state.items.some((item) => item.routes.length > 1 && item.routes.some((route) => !route.groups.length))) {
-            this.state.error = _t("Every route needs at least one station. Delete the empty route.");
-            return;
+        return this.problemIn(items);
+    }
+
+    /** Save the send dialog without sending the order. */
+    async saveItems() {
+        await callWo(this.pos, "wo_save_items", [this.props.workOrderId, this.itemsPayload(this.filledItems)]);
+        this.savedWork = this.workText();
+    }
+
+    /** Save what was typed before the dialog closes, and say that it is not sent. Returns why it cannot be saved,
+     *  or "". */
+    async saveTyped() {
+        try {
+            await this.saveItems();
+        } catch (error) {
+            return errorMessage(error);
         }
-        const linked = (item, file) => this.fileTargets(item).some((target) => target.value === file.target);
-        const used = (file) => cleanFilePath(file.path) || file.image;
-        if (this.state.items.some((item) => item.files.some((file) => used(file) && !linked(item, file)))) {
-            this.state.error = _t("Choose the step of each file path.");
+        const saved = _t("%s: the routes and file paths are saved, but not sent to the workshop yet.", this.card.name);
+        this.notification.add(saved, { type: "warning" });
+        this.props.onChange?.();
+        return "";
+    }
+
+    /** Back, the X and Escape. The routes and paths typed here were lost (the check of 24/12/2026): they are saved,
+     *  and the employee is asked when that is not possible. */
+    async leave() {
+        if (IDLE_SCREENS.includes(this.pos.mainScreen.component?.name)) {
+            const typed = this.hasTyped;
+            const loose = typed && this.problemIn(this.filledItems); // a path without a step is not saved
+            const saving = typed && this.saveTyped();
+            this.props.close();
+            const problem = (await saving) || loose;
+            if (problem) {
+                const lost = _t("%s: what was typed could not be saved.", this.card.name);
+                this.notification.add([lost, problem].join(" "), { type: "danger", sticky: true });
+            }
+        } else if (!this.leaving) {
+            this.leaving = true;
+            try {
+                if (await this.mayLeave()) {
+                    this.props.close();
+                }
+            } finally {
+                this.leaving = false;
+            }
+        }
+    }
+
+    async mayLeave() {
+        if (this.once.running) {
+            await this.once.running; // the button just pressed; when it is refused, the message is read here
+            if (this.state.error || this.state.sendError) {
+                return false;
+            }
+        }
+        const problem = this.hasTyped && (this.problemIn(this.filledItems) || (await this.saveTyped()));
+        if (!problem) {
+            return true;
+        }
+        const question = [problem, _t("What you typed here is lost if you close now.")].join("\n");
+        return askYesNo(this.dialog, _t("Close without saving?"), question);
+    }
+
+    async sendToWorkshop() {
+        this.state.error = "";
+        this.state.sendError = this.sendProblem;
+        if (this.state.sendError) {
             return;
         }
         // One server call: when the workshop checks refuse the order, nothing is saved half-way.
         const sent = await this.run(() => callWo(this.pos, "wo_save_and_send", [
-            this.props.workOrderId, this.itemsPayload(), false,
-        ]));
-        if (sent) {
-            await this.printTicket();
+            this.props.workOrderId, this.itemsPayload(this.state.items), false,
+        ]), "sendError");
+        if (!sent) {
+            return;
+        }
+        if (this.card.state === "workshop") {
+            this.printTicket();
+        } else {
+            // It came back from the workshop, and nothing was added: there is no work to print a ticket for.
+            this.notification.add(_t("Every step was finished before, so the order is ready."), { type: "info" });
         }
     }
 
-    async printTicket() {
-        try {
-            const data = await callWo(this.pos, "wo_ticket_data", [this.props.workOrderId]);
-            await this.printer.print(WorkTicket, { data }, { webPrintFallback: true });
-        } catch (error) {
-            this.state.error = errorMessage(error);
-        }
+    printTicket() {
+        return this.printOnce(async () => {
+            try {
+                const data = await callWo(this.pos, "wo_ticket_data", [this.props.workOrderId]);
+                await this.printer.print(WorkTicket, { data }, { webPrintFallback: true });
+            } catch (error) {
+                this.state.error = errorMessage(error);
+            }
+        });
     }
 }

@@ -5,7 +5,8 @@ import { ControlButtons } from "@point_of_sale/app/screens/product_screen/contro
 import { useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { _t } from "@web/core/l10n/translation";
-import { formatDay } from "../common";
+import { formatDay, oneAtATime } from "../common";
+import { showDialog } from "../dialogs/ask";
 import { WorkOrderPopup } from "../dialogs/work_order_popup";
 import { FollowupPopup } from "../dialogs/followup_popup";
 
@@ -16,6 +17,7 @@ export class OrderButtons extends Component {
     setup() {
         this.pos = usePos();
         this.dialog = useService("dialog");
+        this.once = oneAtATime();
     }
 
     get isRequested() {
@@ -29,11 +31,11 @@ export class OrderButtons extends Component {
     }
 
     openWorkOrder() {
-        this.dialog.add(WorkOrderPopup, { order: this.pos.get_order() });
+        this.once(() => showDialog(this.dialog, WorkOrderPopup, { order: this.pos.get_order() }));
     }
 
     openFollowup() {
-        this.dialog.add(FollowupPopup, {});
+        this.once(() => showDialog(this.dialog, FollowupPopup, {}));
     }
 }
 

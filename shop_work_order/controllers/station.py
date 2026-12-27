@@ -166,7 +166,8 @@ class ShopWorkStationController(http.Controller):
             'order_number': step.work_order_id.name,
             'item': step.item_id.name,
             'station': step.station_id.name,
-        } for step in steps if not any(s.state in ('done', 'problem') for s in step.unlocked_step_ids)]
+        } for step in steps if not step._has_left()
+            and not any(s.state in ('done', 'problem') for s in step.unlocked_step_ids)]
 
     def _payload(self, device):
         Step = request.env['shop.work.step'].sudo()
@@ -241,7 +242,7 @@ class ShopWorkStationController(http.Controller):
     # ----- actions (spec 10.8) --------------------------------------------
 
     def _body(self):
-        raw = request.httprequest.get_data(cache=False) or b'{}'
+        raw = request.httprequest.get_data() or b'{}'  # kept: Odoo may run the request again (_lock_row)
         try:
             body = json.loads(raw.decode('utf-8'))
         except (ValueError, UnicodeDecodeError):

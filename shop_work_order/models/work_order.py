@@ -1,10 +1,13 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
+import logging
 from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.misc import formatLang
 from odoo.osv.expression import NEGATIVE_TERM_OPERATORS
+
+_logger = logging.getLogger(__name__)
 
 ORDER_STATES = [
     ('design', 'Awaiting Design'),
@@ -65,7 +68,8 @@ class ShopWorkOrder(models.Model):
                                  ondelete='set null', copy=False)
     source_display = fields.Char(string='Source', copy=False)
     currency_id = fields.Many2one('res.currency', related='company_id.currency_id')
-    pay_later_amount = fields.Monetary(string='Amount due', currency_field='currency_id', copy=False)
+    pay_later_amount = fields.Monetary(string='Put on account', currency_field='currency_id', copy=False)
+    amount_due = fields.Monetary(string='Amount due', currency_field='currency_id', compute='_compute_amount_due')
     item_ids = fields.One2many('shop.work.item', 'work_order_id', string='Items')
     step_ids = fields.One2many('shop.work.step', 'work_order_id', string='Steps')
     has_problem = fields.Boolean(compute='_compute_has_problem', store=True)
@@ -95,7 +99,7 @@ class ShopWorkOrder(models.Model):
         if self.pickup_datetime < now:
             return 'late'
         due_soon = self.env['shop.work.config']._param('due_soon_hours')
-        if self.pickup_datetime - now <= timedelta(hours=due_soon):
+        if due_soon and self.pickup_datetime - now <= timedelta(hours=due_soon):
             return 'soon'
         if self._local_date(self.pickup_datetime) == self._local_date(now):
             return 'today'
@@ -134,6 +138,20 @@ class ShopWorkOrder(models.Model):
     def _compute_has_problem(self):
         for order in self:
             order.has_problem = any(step.state == 'problem' for step in order.step_ids)
+
+    @api.depends('pay_later_amount', 'partner_id', 'company_id')
+    def _compute_amount_due(self):
+        """What the customer still owes for this order: what the receipt put on their account, until it is paid.
+        A payment does not say which receipt it is for, so this is never more than what they owe now."""
+        balances = {}
+        for order in self:
+            amount = order.pay_later_amount
+            if amount:
+                customer = (order.partner_id, order.company_id)
+                if customer not in balances:
+                    balances[customer] = order._customer_balance()
+                amount = min(amount, balances[customer])
+            order.amount_due = amount
 
     # ----- constraints ----------------------------------------------------
 
@@ -217,13 +235,53 @@ class ShopWorkOrder(models.Model):
                 'state': 'workshop',
                 'sent_at': now,
                 'ticket_version': order.ticket_version + 1,
+                # Back from Ready and changed: it gets a new place, and the customer is told again.
+                'ready_at': False,
+                'location_id': False,
+                'contacted_at': False,
+                'delivery_out_at': False,
             })
             for item in order.item_ids:
                 item._apply_readiness(now)
+            order._complete_if_done(now)
         return True
+
+    def _complete_if_done(self, now):
+        """Every step is finished: the order is ready. After the last Done, after a send that leaves nothing to
+        do, and by the 10-minute job."""
+        for order in self:
+            if order.state == 'workshop' and order.step_ids and all(s.state == 'done' for s in order.step_ids):
+                order.write({'state': 'ready', 'ready_at': now})
+
+    def _lock_row(self):
+        """Refuse a second change of the same order at the same moment. Each request reads the database as it was
+        when the request began, so two laptops finishing the last two steps both saw the other step open, and the
+        order stayed in the workshop. PostgreSQL refuses the second write of a row, and Odoo runs that request
+        again from the beginning, with what the first one saved (the check of 24/12/2026)."""
+        self.env.cr.execute(
+            'UPDATE shop_work_order SET write_date = write_date WHERE id = ANY(%s)', (self.ids,))
+
+    @api.model
+    def _repair_stuck(self):
+        """Free the orders that two laptops left stuck in the workshop (see _lock_row): a finished order becomes
+        ready, and a group whose turn has come opens. A step with a problem is left to the employee."""
+        now = self._now()
+        for order in self.sudo().search([('state', '=', 'workshop')]):
+            overdue = order.item_ids._steps_to_open()
+            if not overdue and not (order.step_ids and all(s.state == 'done' for s in order.step_ids)):
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    order._lock_row()
+                    overdue.write({'state': 'ready', 'ready_at': now})
+                    order._complete_if_done(now)
+            except Exception:
+                _logger.exception("Could not free work order %s", order.name)
 
     def action_return_to_design(self):
         for order in self:
+            if order.state not in ('workshop', 'ready'):
+                raise UserError(_("Only an order in the workshop, or ready, can go back to design."))
             order.write({'state': 'design'})
             order.step_ids.filtered(lambda s: s.state not in ('done', 'cancel')).write({'state': 'paused'})
         return True
@@ -246,6 +304,7 @@ class ShopWorkOrder(models.Model):
                 'state': 'approval',
                 'sent_at': order._now(),
                 'approval_followup_at': followup_at,
+                'approved_at': False,  # an approval from before was for another design
             })
         return True
 
@@ -278,10 +337,17 @@ class ShopWorkOrder(models.Model):
         self.write({'approval_followup_at': followup_at})
         return True
 
+    @api.model
+    def _approved_before(self):
+        """Orders whose design can be used again: approved by the customer, or made in the workshop."""
+        return ['|', ('approved_at', '!=', False), ('ticket_version', '>', 0)]
+
     def action_previously_approved(self, source_order):
         self.ensure_one()
         if self.state != 'design':
             raise UserError(_("Only an order awaiting design can reuse a previous approval."))
+        if not source_order.filtered_domain(self._approved_before()):
+            raise UserError(_("The customer has not approved that order yet. Choose another one."))
         self.pre_approved_from_id = source_order
         self._copy_proposal_from(source_order)
         return True
@@ -377,6 +443,19 @@ class ShopWorkOrder(models.Model):
         self.write({'state': 'done', 'done_at': now})
         return True
 
+    def action_back_to_ready(self):
+        """The way back from Picked Up or Delivered pressed by mistake (the check of 24/12/2026)."""
+        for order in self:
+            if order.state != 'done':
+                raise UserError(_("Only a finished order can go back to Ready."))
+            # A part taken before stays taken.
+            order.item_ids.filtered(lambda i, done_at=order.done_at: i.picked_up_at == done_at).write({
+                'picked_up_at': False, 'picked_up_by': False})
+            order.write({'state': 'ready', 'done_at': False, 'delivered_at': False})
+            order.message_post(body=_("Back to Ready: the order had not left."),
+                               message_type='comment', subtype_xmlid='mail.mt_note')
+        return True
+
     # ----- a part first, and payment before the order leaves (the shop's requests of 19/12/2026) ----------
 
     def _partial_items(self):
@@ -401,16 +480,24 @@ class ShopWorkOrder(models.Model):
         return True
 
     def _customer_owes(self):
-        """What the customer still owes the shop, in the company's currency; 0 for a customer who pays on account.
-        Odoo's own figure, the one Settle Due shows, when that module is installed; otherwise the same sum: the
-        open receivables of the customer and what was put on the customer's account in sessions still open."""
+        """What the customer must pay before the order leaves; 0 for a customer who pays on account."""
         self.ensure_one()
         partner = self.partner_id
-        if not partner or partner.wo_pays_on_account or partner.commercial_partner_id.wo_pays_on_account:
+        if partner.wo_pays_on_account or partner.commercial_partner_id.wo_pays_on_account:
+            return 0.0
+        return self._customer_balance()
+
+    def _customer_balance(self):
+        """What the customer owes the shop now, in the company's currency. Odoo's own figure, the one Settle Due
+        shows, when that module is installed; otherwise the same sum: the open receivables of the customer and
+        what was put on the customer's account in sessions still open."""
+        self.ensure_one()
+        partner = self.partner_id
+        if not partner:
             return 0.0
         currency = self.company_id.currency_id
         if hasattr(partner, 'get_total_due'):
-            owed = partner.sudo().get_total_due(currency.id)
+            owed = partner.sudo().with_company(self.company_id).get_total_due(currency.id)
         else:
             receivable = self.env['account.move.line'].sudo().search([
                 ('partner_id', 'child_of', partner.commercial_partner_id.id),

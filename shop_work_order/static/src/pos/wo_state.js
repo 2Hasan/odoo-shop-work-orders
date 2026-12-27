@@ -3,7 +3,7 @@ import { reactive } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { _t } from "@web/core/l10n/translation";
-import { callWo, woConfig } from "./common";
+import { callWo, tellTrouble, troubleOver, woConfig } from "./common";
 import { FollowupPopup } from "./dialogs/followup_popup";
 
 const POLL_MS = 20000;
@@ -15,7 +15,7 @@ export const shopWorkOrderState = {
     start(env, { pos, dialog, ui }) {
         const wide = window.matchMedia(WIDE_SCREEN);
         const state = reactive({
-            count: 0, summary: null, flash: false, loaded: false, wide: wide.matches, panelOpen: true,
+            count: 0, alertCount: 0, summary: null, flash: false, loaded: false, wide: wide.matches, panelOpen: true,
         });
         wide.addEventListener("change", () => (state.wide = wide.matches));
         let handoverOpen = false;
@@ -88,15 +88,20 @@ export const shopWorkOrderState = {
             try {
                 await woConfig(pos); // known before the first payment, so an offline POS can still use it
                 const summary = await callWo(pos, "wo_orders_summary");
-                if (state.loaded && summary.count > state.count) {
+                // The number counts orders and cards. A new problem on an order that is late already does not
+                // change it, and must be heard too (criterion 21).
+                if (state.loaded && summary.alert_count > state.alertCount) {
                     flashAndSound();
                 }
                 state.loaded = true;
                 state.count = summary.count;
+                state.alertCount = summary.alert_count;
                 state.summary = summary;
                 await checkHandover();
+                troubleOver("orders");
             } catch (error) {
-                // Keep the last state on screen when the server is unreachable.
+                // The last state stays on the screen.
+                tellTrouble(pos, "orders", _t("The list of orders cannot be updated. Tell the manager."), error);
             }
         }
 

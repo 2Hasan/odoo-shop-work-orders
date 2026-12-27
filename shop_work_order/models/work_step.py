@@ -92,9 +92,10 @@ class ShopWorkStep(models.Model):
         return self.env['shop.work.order']._now()
 
     def _lock_item(self):
-        """Lock the item row before reading group state (spec 6.2)."""
+        """Lock the item row before reading group state (spec 6.2), and the order for its other items."""
         self.ensure_one()
         self.env.cr.execute('SELECT id FROM shop_work_item WHERE id = %s FOR UPDATE', (self.item_id.id,))
+        self.work_order_id._lock_row()
         self.invalidate_recordset()
 
     def _unlock_next_group(self, now):
@@ -112,12 +113,6 @@ class ShopWorkStep(models.Model):
             unlocked.write({'state': 'ready', 'ready_at': now})
         self.unlocked_step_ids = [(6, 0, unlocked.ids)]
 
-    def _complete_order_if_done(self, now):
-        self.ensure_one()
-        order = self.item_id.work_order_id
-        if order.state == 'workshop' and order.step_ids and all(s.state == 'done' for s in order.step_ids):
-            order.write({'state': 'ready', 'ready_at': now})
-
     def action_done(self, device=None):
         for step in self:
             step._lock_item()
@@ -132,14 +127,21 @@ class ShopWorkStep(models.Model):
                 'done_device_id': device.id if device else False,
             })
             step._unlock_next_group(now)
-            step._complete_order_if_done(now)
+            step.work_order_id._complete_if_done(now)
         return True
+
+    def _has_left(self):
+        """The work of this step is with the customer: the whole order, or this item before the rest."""
+        self.ensure_one()
+        return self.work_order_id.state == 'done' or bool(self.item_id.picked_up_at)
 
     def action_undo(self):
         for step in self:
             step._lock_item()
             if step.state != 'done':
                 raise UserError(_("Only a finished step can be undone."))
+            if step._has_left():
+                raise UserError(_("The customer has already taken it, so this step cannot be undone."))
             now = step._now()
             if not step.done_at or now - step.done_at > timedelta(seconds=60):
                 raise UserError(_("Undo is only possible within 60 seconds."))

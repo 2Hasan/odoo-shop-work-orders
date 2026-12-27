@@ -54,12 +54,19 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <!-- For those who may change an order; a salesperson and an accountant read it. -->
                     <button name="action_send_to_workshop" type="object" string="Send to Workshop"
-                            class="btn-primary" invisible="state not in ('design', 'approval')"/>
+                            class="btn-primary" invisible="state not in ('design', 'approval')"
+                            groups="point_of_sale.group_pos_manager,base.group_system"/>
                     <button name="action_return_to_design" type="object" string="Return to Design"
-                            invisible="state not in ('workshop', 'ready')"/>
+                            invisible="state not in ('workshop', 'ready')"
+                            groups="point_of_sale.group_pos_manager,base.group_system"/>
+                    <button name="action_back_to_ready" type="object" string="Back to Ready"
+                            confirm="Is the order still in the shop? It goes back to Ready." invisible="state != 'done'"
+                            groups="point_of_sale.group_pos_manager,base.group_system"/>
                     <button name="action_cancel" type="object" string="Cancel"
-                            confirm="Cancel this work order?" invisible="state in ('done', 'cancel')"/>
+                            confirm="Cancel this work order?" invisible="state in ('done', 'cancel')"
+                            groups="point_of_sale.group_pos_manager,base.group_system"/>
                     <field name="state" widget="statusbar" statusbar_visible="design,approval,workshop,ready,done"/>
                 </header>
                 <sheet>
@@ -87,7 +94,7 @@
                             <field name="sale_order_id" invisible="not sale_order_id"/>
                             <field name="invoice_id" invisible="not invoice_id"/>
                             <field name="lead_id" invisible="not lead_id"/>
-                            <field name="pay_later_amount" invisible="not pay_later_amount"/>
+                            <field name="amount_due" invisible="not amount_due"/>
                         </group>
                     </group>
                     <field name="note" placeholder="Note for workshop"/>

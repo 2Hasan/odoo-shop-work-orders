@@ -41,7 +41,7 @@ class TestApproval(TransactionCase):
         self.assertEqual(order.approval_followup_at, followup)
 
     def test_previously_approved_copies_steps(self):
-        source = self._order(file_path='Z:\\approved.pdf')
+        source = self._order(file_path='Z:\\approved.pdf', approved_at=self.pickup)
         src_item = self.env['shop.work.item'].create({'work_order_id': source.id, 'name': 'Sticker'})
         self.env['shop.work.step'].create({'item_id': src_item.id, 'station_id': self.station.id, 'group': 1})
         target = self._order()
@@ -53,7 +53,7 @@ class TestApproval(TransactionCase):
         self.assertEqual(len(source.item_ids), 1)
 
     def test_previously_approved_copies_routes_and_step_files(self):
-        source = self._order(file_path='Z:\\approved.pdf')
+        source = self._order(file_path='Z:\\approved.pdf', approved_at=self.pickup)
         src_item = self.env['shop.work.item'].create({'work_order_id': source.id, 'name': 'Sign'})
         co2 = self.env.ref('shop_work_order.station_co2')
         self.env['shop.work.step'].create([

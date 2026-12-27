@@ -190,7 +190,7 @@
                             <field name="wo_reminder_categ_ids" widget="many2many_tags"/>
                         </setting>
                     </block>
-                    <block title="When to alert">
+                    <block title="When to alert" help="Write 0 to turn an alert off.">
                         <setting string="Due soon" help="Hours before the pickup time.">
                             <field name="wo_due_soon_hours"/>
                         </setting>

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 18.0+e-20260201\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 20:11+0000\n"
-"PO-Revision-Date: 2026-12-19 20:11+0000\n"
+"POT-Creation-Date: 2026-12-25 17:00+0000\n"
+"PO-Revision-Date: 2026-12-25 17:00+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -19,6 +19,55 @@ msgstr ""
 #. odoo-python
 #: code:addons/shop_work_order/models/crm_lead.py:0
 msgid "%(text)s (%(time)s, %(user)s)"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "%s more open orders are not in this list. Use the search."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "%s more orders were found. Write more of the name or the number."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: choose the step of each file path."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: every route needs at least one station. Delete the empty route."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid ""
+"%s: the routes and file paths are saved, but not sent to the workshop yet."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: what was typed could not be saved."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/res_config_settings.py:0
+msgid "%s: write 0 or more."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: write the description and the quantity."
 msgstr ""
 
 #. module: shop_work_order
@@ -41,6 +90,12 @@ msgstr ""
 #. module: shop_work_order
 #: model:ir.model.constraint,message:shop_work_order.constraint_shop_work_handover_config_day_time_unique
 msgid "A handover is shown once per day, per time, per POS config."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "A phone number has 7 to 15 digits. Check the number."
 msgstr ""
 
 #. module: shop_work_order
@@ -164,7 +219,7 @@ msgid "All"
 msgstr ""
 
 #. module: shop_work_order
-#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__pay_later_amount
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__amount_due
 msgid "Amount due"
 msgstr ""
 
@@ -277,6 +332,19 @@ msgid "Back"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
+msgid "Back to Ready"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "Back to Ready: the order had not left."
+msgstr ""
+
+#. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_station__beep_count
 msgid "Beep count"
 msgstr ""
@@ -386,16 +454,21 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/followup_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 msgid "Choose a time in the future."
 msgstr ""
 
 #. module: shop_work_order
-#. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/models/work_order.py:0
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 msgid "Choose at least one station."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Choose at least one station: %s"
 msgstr ""
 
 #. module: shop_work_order
@@ -412,12 +485,6 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Choose the step of each file path."
-msgstr ""
-
-#. module: shop_work_order
-#. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/controllers/station.py:0
 #: code:addons/shop_work_order/static/src/pos/orders/orders_list.xml:0
@@ -428,6 +495,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
 msgid "Close as “No reply”?"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Close without saving?"
 msgstr ""
 
 #. module: shop_work_order
@@ -598,8 +671,15 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/common.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 msgid "Customer Approved"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/alerts.py:0
+msgid "Customer approved — send to the workshop"
 msgstr ""
 
 #. module: shop_work_order
@@ -786,6 +866,18 @@ msgid "Did not answer"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Did the customer take the order?"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Did the order reach the customer?"
+msgstr ""
+
+#. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_create_wizard__display_name
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_delivery_link__display_name
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_device__display_name
@@ -862,19 +954,7 @@ msgstr ""
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Every item needs a description and a quantity."
-msgstr ""
-
-#. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Every item needs at least one station."
-msgstr ""
-
-#. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Every route needs at least one station. Delete the empty route."
+msgid "Every step was finished before, so the order is ready."
 msgstr ""
 
 #. module: shop_work_order
@@ -901,6 +981,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/ticket/work_ticket.xml:0
 msgid "File:"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "Finished Orders"
 msgstr ""
 
 #. module: shop_work_order
@@ -1107,12 +1193,6 @@ msgid "In parallel with"
 msgstr ""
 
 #. module: shop_work_order
-#. odoo-python
-#: code:addons/shop_work_order/models/res_config_settings.py:0
-msgid "Invalid handover time: %s"
-msgstr ""
-
-#. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_create_wizard__invoice_id
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__invoice_id
 msgid "Invoice"
@@ -1130,6 +1210,13 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
+msgid "Is the order still in the shop? It goes back to Ready."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/delivery_popup.js:0
 msgid "Is this delivery for %s?"
 msgstr ""
@@ -1139,6 +1226,12 @@ msgstr ""
 #: code:addons/shop_work_order/models/pos_service.py:0
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_step__item_id
 msgid "Item"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Item %s"
 msgstr ""
 
 #. module: shop_work_order
@@ -1404,6 +1497,12 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/common.js:0
+msgid "No connection to the server. Try again in a moment."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
 #: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
@@ -1419,7 +1518,7 @@ msgstr ""
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "No earlier order matches this number."
+msgid "No earlier order that was approved matches this."
 msgstr ""
 
 #. module: shop_work_order
@@ -1588,6 +1687,12 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "Only a finished order can go back to Ready."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
 #: code:addons/shop_work_order/models/work_step.py:0
 msgid "Only a finished step can be undone."
 msgstr ""
@@ -1602,6 +1707,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/shop_work_order/models/work_order.py:0
 msgid "Only an order awaiting design can reuse a previous approval."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "Only an order in the workshop, or ready, can go back to design."
 msgstr ""
 
 #. module: shop_work_order
@@ -1882,6 +1993,11 @@ msgid "Progress"
 msgstr ""
 
 #. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__pay_later_amount
+msgid "Put on account"
+msgstr ""
+
+#. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_item__qty
@@ -1994,6 +2110,7 @@ msgstr ""
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+#: code:addons/shop_work_order/static/src/pos/ticket/work_ticket.xml:0
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_route_line__route_id
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_step__route
 msgid "Route"
@@ -2233,6 +2350,13 @@ msgid "Shift handover shown"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/res_config_settings.py:0
+msgid ""
+"Shift handover: “%s” is not a time. Write the times like this: 16:45, 21:30"
+msgstr ""
+
+#. module: shop_work_order
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Shop"
 msgstr ""
@@ -2293,6 +2417,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/shop_work_order/controllers/station.py:0
 msgid "Show larger"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Someone else changed the items of this order. They are shown as saved."
 msgstr ""
 
 #. module: shop_work_order
@@ -2424,6 +2554,18 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-python
+#: code:addons/shop_work_order/models/work_step.py:0
+msgid "The customer has already taken it, so this step cannot be undone."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "The customer has not approved that order yet. Choose another one."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
 #: code:addons/shop_work_order/models/work_order.py:0
 msgid ""
 "The customer still owes %s. Take the payment first: customer list, Settle "
@@ -2449,6 +2591,12 @@ msgstr ""
 msgid ""
 "The file of this step only. Without it the step uses the item's path, then "
 "the order's."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/wo_state.js:0
+msgid "The list of orders cannot be updated. Tell the manager."
 msgstr ""
 
 #. module: shop_work_order
@@ -2495,6 +2643,14 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/time_field.xml:0
 msgid "The shop is closed then. This is the next time it opens."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/common.js:0
+msgid ""
+"The work order settings cannot be read: this till asks nothing about work "
+"orders. Tell the manager."
 msgstr ""
 
 #. module: shop_work_order
@@ -2739,6 +2895,12 @@ msgid "What happened? (optional)"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "What you typed here is lost if you close now."
+msgstr ""
+
+#. module: shop_work_order
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "When to alert"
 msgstr ""
@@ -2860,6 +3022,19 @@ msgstr ""
 #. module: shop_work_order
 #: model:ir.model,name:shop_work_order.model_shop_work_station
 msgid "Workshop station"
+msgstr ""
+
+#. module: shop_work_order
+#: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
+msgid "Write 0 to turn an alert off."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+#: code:addons/shop_work_order/static/src/pos/dialogs/followup_popup.js:0
+msgid "Write what the customer wants."
 msgstr ""
 
 #. module: shop_work_order

@@ -5,6 +5,9 @@ import threading
 from datetime import datetime, timedelta
 from unittest import mock
 
+from psycopg2.errorcodes import SERIALIZATION_FAILURE
+from psycopg2.errors import SerializationFailure
+
 from odoo import fields
 from odoo.tests import HttpCase, tagged
 from odoo.tools import file_open
@@ -167,6 +170,28 @@ class TestStationHttp(HttpCase):
         self.env.invalidate_all()
         self.assertEqual(self.gluing_step.ready_at, opened_at)
 
+    def test_done_is_run_again_after_a_conflict(self):
+        """Two laptops finish at the same moment: PostgreSQL refuses one of them and Odoo runs that request
+        again. The step must still be named in it, so the body is kept (the check of 24/12/2026)."""
+        Step = type(self.printing_step)
+        action_done = Step.action_done
+        tries = []
+
+        def refused_once(step, device=None):
+            tries.append(step.id)
+            if len(tries) == 1:
+                error = SerializationFailure()
+                error.__setstate__({'pgcode': SERIALIZATION_FAILURE})
+                raise error
+            return action_done(step, device=device)
+
+        with mock.patch.object(Step, 'action_done', refused_once), \
+                mock.patch('odoo.service.model.time.sleep'):  # it waits up to two seconds before the second try
+            response = self._post(self.printing_device.token, 'done', {'step_id': self.printing_step.id})
+        self.assertEqual((response.status_code, len(tries)), (200, 2))
+        self.env.invalidate_all()
+        self.assertEqual(self.printing_step.state, 'done')
+
     def test_undo_over_http_within_60s(self):
         t0 = datetime(2026, 12, 20, 9, 0)
         with mock.patch.object(fields.Datetime, 'now', return_value=t0):
@@ -214,6 +239,16 @@ class TestStationHttp(HttpCase):
         self.assertEqual(payload['own_steps'], [])
         with mock.patch.object(fields.Datetime, 'now', return_value=t0 + timedelta(seconds=61)):
             self.assertEqual(self._data(self.printing_device)['undo_steps'], [])
+
+    def test_no_undo_for_what_the_customer_has_taken(self):
+        """The check of 24/12/2026: a sticker handed over a moment after Done went back to the station."""
+        item = self.env['shop.work.item'].create({'work_order_id': self.order.id, 'name': 'Handed over'})
+        step = self.env['shop.work.step'].create({'item_id': item.id, 'station_id': self.gluing.id, 'state': 'ready'})
+        self._post(self.gluing_device.token, 'done', {'step_id': step.id})
+        self.assertEqual([row['id'] for row in self._data(self.gluing_device)['undo_steps']], [step.id])
+        self.env.invalidate_all()
+        self.order.action_partial_pickup(item.ids)
+        self.assertEqual(self._data(self.gluing_device)['undo_steps'], [])
 
     def test_returned_order_leaves_every_screen(self):
         """Criterion 22: paused steps are in no list and in no count."""
@@ -305,6 +340,75 @@ class TestStationHttp(HttpCase):
             const ok = bar.height >= window.innerHeight - 1 && size >= window.innerHeight / 5;
             console[ok ? 'log' : 'error'](ok ? 'test successful' : 'height ' + bar.height + ', number ' + size);
         """, ready="!!document.querySelector('.wo-station-count')", login=None, timeout=90)
+
+    def test_a_double_tap_is_one_tap(self):
+        """The check of 24/12/2026: the second tap on Undo showed an error, though the first had worked."""
+        self.browser_js(self._url(self.printing_device.token), """
+            const until = (what, find) => new Promise((resolve, reject) => {
+                const end = Date.now() + 15000;
+                (function poll() {
+                    const found = find();
+                    if (found) { resolve(found); }
+                    else if (Date.now() > end) { reject(new Error('never happened: ' + what)); }
+                    else { setTimeout(poll, 50); }
+                })();
+            });
+            const one = (selector) => document.querySelector(selector);
+            (async () => {
+                one('#wo-start-btn').click();
+                one('.wo-done').click();
+                one('.wo-done').click();
+                const undo = await until('undo offered', () => one('.wo-undo'));
+                const sent = [];
+                const send = window.fetch;
+                window.fetch = (url, options) => {
+                    if (options && options.method === 'POST') { sent.push(url); }
+                    return send(url, options);
+                };
+                undo.click();
+                undo.click();
+                await until('card is back', () => one('.wo-done') && !one('.wo-undo'));
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+                const banner = one('#wo-banner-connection');
+                if (!banner.hidden) { throw new Error('an error is shown: ' + banner.textContent); }
+                if (sent.length !== 1) { throw new Error('sent ' + sent.length + ' times'); }
+                one('.wo-done').click();  // the next tap works
+                await until('undo offered again', () => one('.wo-undo'));
+                console.log('test successful');
+            })().catch((error) => console.error(error.message));
+        """, ready="!!document.querySelector('.wo-card')", login=None, timeout=90)
+
+    def test_a_double_tap_finishes_one_order(self):
+        """The check of 24/12/2026: after the first tap the cards move up, and the second tap of a fast hand
+        landed on the next order."""
+        self._fixture()
+        self.browser_js(self._url(self.printing_device.token), """
+            const until = (what, find) => new Promise((resolve, reject) => {
+                const end = performance.now() + 15000;
+                (function poll() {
+                    if (find()) { resolve(); }
+                    else if (performance.now() > end) { reject(new Error('never happened: ' + what)); }
+                    else { setTimeout(poll, 50); }
+                })();
+            });
+            const cards = () => document.querySelectorAll('.wo-done').length;
+            const tapDone = () => document.querySelector('.wo-done').click();
+            (async () => {
+                document.querySelector('#wo-start-btn').click();
+                if (cards() !== 2) { throw new Error('two orders expected, found ' + cards()); }
+                const now = Date.now();
+                Date.now = () => now;  // the second tap comes at once, however slow this computer is
+                tapDone();
+                await until('the first order is finished', () => cards() === 1);
+                tapDone();
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+                if (cards() !== 1) { throw new Error('the next order was finished too'); }
+                Date.now = () => now + 1000;
+                tapDone();
+                await until('the next order is finished', () => cards() === 0);
+                console.log('test successful');
+            })().catch((error) => console.error(error.message));
+        """, ready="document.querySelectorAll('.wo-card').length === 2", login=None, timeout=90)
 
     def test_picture_opens_on_the_whole_screen(self):
         """The shop's request of 19/12/2026: a tap on the picture shows it on the whole screen, it stays open

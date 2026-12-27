@@ -11,9 +11,14 @@
             <hr/>
             <t t-foreach="props.data.items" t-as="item" t-key="item_index">
                 <div class="fw-bold"><t t-esc="item.name"/> × <t t-esc="item.qty"/></div>
-                <div t-foreach="routesOf(item)" t-as="line" t-key="line_index" t-esc="line"/>
-                <div t-if="item.file_path">File: <t t-esc="item.file_path"/></div>
-                <div t-foreach="stepFiles(item)" t-as="step" t-key="step_index"><t t-esc="step.station"/>: <t t-esc="step.file_path"/></div>
+                <!-- In Arabic a route is read from the right, and its arrow points to the left; a path is read from the
+                     left in every language (the check of 24/12/2026). -->
+                <div t-foreach="routesOf(item)" t-as="route" t-key="route_index">
+                    <t t-if="route.number">Route <t t-esc="route.number"/>: </t>
+                    <t t-foreach="route.groups" t-as="group" t-key="group_index"><t t-if="!group_first" t-esc="arrow"/><bdi t-esc="group"/></t>
+                </div>
+                <div t-if="item.file_path">File: <span dir="ltr" t-esc="item.file_path"/></div>
+                <div t-foreach="stepFiles(item)" t-as="step" t-key="step_index"><t t-esc="step.station"/>: <span dir="ltr" t-esc="step.file_path"/></div>
             </t>
             <hr/>
             <div t-if="props.data.note">Note: <t t-esc="props.data.note"/></div>

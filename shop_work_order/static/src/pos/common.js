@@ -1,6 +1,8 @@
 /* Shared helpers for the POS work-order screens (spec 7.1–7.7). Server calls follow decision D9. */
 import { deserializeDateTime, serializeDateTime } from "@web/core/l10n/dates";
+import { localization } from "@web/core/l10n/localization";
 import { _t } from "@web/core/l10n/translation";
+import { ConnectionLostError } from "@web/core/network/rpc";
 
 // Odoo 18 exposes luxon as a global (see web/static/src/core/l10n/dates.js), not as an ES module.
 const { DateTime } = luxon;
@@ -12,6 +14,18 @@ const LATIN = { numberingSystem: "latn" };
 /** Call a method of shop.work.pos (the POS service layer). */
 export function callWo(pos, method, args = [], kwargs = {}) {
     return pos.data.call("shop.work.pos", method, args, kwargs);
+}
+
+/** A double tap is one tap: the second one opened the same dialog again, or did the work twice (the check of
+ *  24/12/2026). Returns a function that runs `work`, unless an earlier one is still running: that one is
+ *  `once.running`. */
+export function oneAtATime() {
+    const once = (work) => {
+        once.running ??= (async () => work())().finally(() => (once.running = null));
+        return once.running;
+    };
+    once.running = null;
+    return once;
 }
 
 const IN_1H = { key: "in_1h", label: _t("In 1 hour") };
@@ -33,7 +47,7 @@ export function phoneBeside(name, phone) {
     return isNumber && digits(name) && digits(phone).endsWith(digits(name)) ? "" : phone;
 }
 
-export const STATE_LABELS = {
+const STATE_LABELS = {
     design: _t("Awaiting Design"),
     approval: _t("Awaiting Customer Approval"),
     workshop: _t("In Workshop"),
@@ -42,12 +56,49 @@ export const STATE_LABELS = {
     cancel: _t("Cancelled"),
 };
 
-/** The server settings the payment screen needs. The last known values are used when offline. */
+/** The stage in words. Once the customer has approved, the order waits for us (the check of 24/12/2026). */
+export function stateLabel(card) {
+    return card.approved ? _t("Customer Approved") : STATE_LABELS[card.state];
+}
+
+/** The order has left the shop, or it was cancelled. */
+export function isFinished(card) {
+    return ["done", "cancel"].includes(card.state);
+}
+
+/** The arrow to the next step, in the direction the page is read (the check of 24/12/2026). */
+export function nextArrow() {
+    return localization.direction === "rtl" ? "←" : "→";
+}
+
+/** What is wrong on the server now: key -> the function that takes its message away. */
+const troubles = new Map();
+
+/** Say what is wrong on the server, once, until it works again: it was hidden (the check of 24/12/2026).
+ *  Odoo itself says when the connection is lost. */
+export function tellTrouble(pos, key, text, error) {
+    if (!troubles.has(key) && !(error instanceof ConnectionLostError)) {
+        const message = [text, errorMessage(error)].join(" ");
+        troubles.set(key, pos.notification.add(message, { type: "danger", sticky: true }));
+    }
+}
+
+export function troubleOver(key) {
+    troubles.get(key)?.();
+    troubles.delete(key);
+}
+
+/** The server settings the payment screen needs. The last known values are used when offline. Without them the
+ *  sale goes on, but the questions about work orders and deliveries are not asked. */
 export async function woConfig(pos) {
     if (!pos.shopWorkOrderConfig) {
         try {
             pos.shopWorkOrderConfig = await callWo(pos, "wo_config");
-        } catch {
+            troubleOver("config");
+        } catch (error) {
+            tellTrouble(pos, "config", _t(
+                "The work order settings cannot be read: this till asks nothing about work orders. Tell the manager."
+            ), error);
             return {};
         }
     }
@@ -120,5 +171,8 @@ export function cleanFilePath(value) {
 
 /** The message of an RPC error, for a notification or an error line. */
 export function errorMessage(error) {
+    if (error instanceof ConnectionLostError) {
+        return _t("No connection to the server. Try again in a moment.");
+    }
     return (error && error.data && error.data.message) || (error && error.message) || _t("Something went wrong.");
 }

@@ -23,6 +23,9 @@
         audioCtx: null
     };
     var beepIntervalMs = 10000;      // spec 5.7 default; replaced by the configured value on each refresh
+    var DOUBLE_TAP_MS = 500;
+    var sending = {};                // step id -> true until its tap is answered and the cards are drawn again
+    var lastDone = 0;                // ms timestamp of the last tap on "Done"
 
     // ----- helpers ---------------------------------------------------------
 
@@ -347,7 +350,7 @@
 
     function render(data) {
         state.data = data;
-        beepIntervalMs = (data.beep_interval_seconds || 10) * 1000;
+        beepIntervalMs = data.beep_interval_seconds * 1000;  // 0: every new step beeps at once
         renderStations(data);
         renderCards(data);
         updateTitle(data);
@@ -364,14 +367,24 @@
 
     function hideBanner(id) { document.getElementById(id).hidden = true; }
 
+    // A double tap is one tap (the check of 24/12/2026): its second half got an error, or finished the next card,
+    // which moves up when the first one leaves.
+    function isSecondTap(action, stepId) {
+        var previous = lastDone;
+        if (action === 'done') { lastDone = Date.now(); }
+        return Boolean(sending[stepId]) || (action === 'done' && lastDone - previous < DOUBLE_TAP_MS);
+    }
+
     function doAction(action, stepId, reason) {
+        if (isSecondTap(action, stepId)) { return; }
+        sending[stepId] = true;
         var payload = { step_id: stepId };
         if (reason) { payload.reason = reason; }
         request(action, payload).then(refresh, function (err) {
             // A TypeError is fetch failing to reach the server; anything else is the server's own message.
             var message = err instanceof TypeError ? text('connection_lost') : err.message;
             return refresh().then(function () { showBanner('wo-banner-connection', message); });
-        });
+        }).then(function () { delete sending[stepId]; });
     }
 
     function pingAudio() {

@@ -23,6 +23,15 @@ class ShopWorkAlerts(models.AbstractModel):
         confirm_after = timedelta(hours=config._param('confirm_delivered_hours'))
         not_picked_after = timedelta(days=config._param('not_picked_up_days'))
 
+        # 0 in the settings turns the alert off (the check of 24/12/2026).
+        def is_near(moment, limit):
+            """The moment comes within this time."""
+            return bool(limit and moment) and timedelta(0) <= moment - now <= limit
+
+        def is_past(moment, limit):
+            """This much time has passed since the moment."""
+            return bool(limit and moment) and moment + limit <= now
+
         alerts = []
 
         def add(key, priority, text, pickup=False, **refs):
@@ -41,16 +50,21 @@ class ShopWorkAlerts(models.AbstractModel):
             if (order.is_delivery and order.state == 'ready' and not order.delivery_out_at
                     and order.delivery_datetime and order.delivery_datetime < now):
                 add('delivery_late', 1, _("Delivery late"), pickup, **ref)
-            if order.state == 'approval' and pickup and timedelta(0) <= pickup - now <= approval_risk:
-                add('approval_risk', 2, _("Contact the customer: approve today or the pickup time will be delayed"),
-                    pickup, **ref)
-            if order.state == 'design' and pickup and timedelta(0) <= pickup - now <= design_overdue:
+            if order.state == 'approval' and order.approved_at:
+                # The customer has answered: the order waits for us (the check of 24/12/2026).
+                add('approved_not_sent', 2 if is_near(pickup, approval_risk) else 3,
+                    _("Customer approved — send to the workshop"), pickup, **ref)
+            elif order.state == 'approval':
+                if is_near(pickup, approval_risk):
+                    add('approval_risk', 2,
+                        _("Contact the customer: approve today or the pickup time will be delayed"), pickup, **ref)
+                if order.approval_followup_at and order.approval_followup_at <= now:
+                    add('approval_followup', 3, _("Approval follow-up due"), pickup, **ref)
+            if order.state == 'design' and is_near(pickup, design_overdue):
                 add('design_overdue', 2, _("Design overdue"), pickup, **ref)
             if (order.is_delivery and order.state == 'ready' and not order.delivery_out_at
-                    and order.delivery_datetime and timedelta(0) <= order.delivery_datetime - now <= delivery_soon):
+                    and is_near(order.delivery_datetime, delivery_soon)):
                 add('arrange_delivery', 2, _("Arrange the delivery"), pickup, **ref)
-            if order.state == 'approval' and order.approval_followup_at and order.approval_followup_at <= now:
-                add('approval_followup', 3, _("Approval follow-up due"), pickup, **ref)
             if order.state == 'design' and order.pre_approved_from_id:
                 add('previously_approved', 3, _("Previously approved — review and send"), pickup, **ref)
             if order.state == 'ready' and not order.location_id:
@@ -59,10 +73,9 @@ class ShopWorkAlerts(models.AbstractModel):
                 add('contact_customer', 3, _("Contact the customer"), pickup, **ref)
             if order.state == 'ready' and order.location_id and order.is_delivery and not order.delivery_datetime:
                 add('agree_delivery_time', 3, _("Agree on delivery time with the customer"), pickup, **ref)
-            if order.delivery_out_at and not order.delivered_at and order.delivery_out_at + confirm_after <= now:
+            if order.state == 'ready' and not order.delivered_at and is_past(order.delivery_out_at, confirm_after):
                 add('confirm_delivered', 3, _("Confirm the order was delivered"), pickup, **ref)
-            if (order.state == 'ready' and not order.is_delivery and order.ready_at
-                    and order.ready_at + not_picked_after <= now):
+            if order.state == 'ready' and not order.is_delivery and is_past(order.ready_at, not_picked_after):
                 add('not_picked_up', 4, _("Not picked up"), pickup, **ref)
             if not order.partner_id and not order.is_sample:
                 add('no_customer', 4, _("No customer"), pickup, **ref)

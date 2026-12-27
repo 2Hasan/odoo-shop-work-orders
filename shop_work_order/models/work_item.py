@@ -87,6 +87,15 @@ class ShopWorkItem(models.Model):
             lowest[step.route] = min(lowest.get(step.route, step.group), step.group)
         return lowest
 
+    def _steps_to_open(self):
+        """Steps that wait although every earlier group of their route is finished."""
+        steps = self.env['shop.work.step']
+        for item in self:
+            lowest = item._lowest_open_groups()
+            steps |= item.step_ids.filtered(
+                lambda s, lowest=lowest: s.state == 'waiting' and s.group == lowest[s.route])
+        return steps
+
     def _apply_readiness(self, now):
         """In each route the lowest open group becomes ready; the rest wait. Done and cancelled steps are
         untouched. Routes do not wait for each other."""

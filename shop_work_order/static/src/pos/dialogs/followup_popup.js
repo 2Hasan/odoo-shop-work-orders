@@ -4,7 +4,7 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
 import { usePos } from "@point_of_sale/app/store/pos_hook";
 import { useService } from "@web/core/utils/hooks";
-import { callWo, FOLLOWUP_TIMES, inputToUtc, errorMessage } from "../common";
+import { callWo, errorMessage, FOLLOWUP_TIMES, inputToUtc, isFutureLocal, oneAtATime } from "../common";
 import { WoTimeField } from "./time_field";
 
 export class FollowupPopup extends Component {
@@ -21,6 +21,7 @@ export class FollowupPopup extends Component {
     setup() {
         this.pos = usePos();
         this.notification = useService("notification");
+        this.once = oneAtATime();
         this.quickTimes = FOLLOWUP_TIMES;
         this.placeholder = _t("What does the customer want, what price were they quoted, and what are we waiting for?");
         const card = this.props.card;
@@ -45,14 +46,23 @@ export class FollowupPopup extends Component {
         return callWo(this.pos, "wo_find_or_create_customer", [this.state.phone]);
     }
 
-    async save() {
-        this.state.error = "";
+    /** What is missing, from the top of the dialog to its end; "" when nothing is. */
+    get problem() {
         if (!this.props.card && !this.state.phone.trim()) {
-            this.state.error = _t("Enter a phone number.");
-            return;
+            return _t("Enter a phone number.");
+        }
+        if (!this.state.summary.trim()) {
+            return _t("Write what the customer wants.");
         }
         if (!this.state.next) {
-            this.state.error = _t("Choose the next follow-up time.");
+            return _t("Choose the next follow-up time.");
+        }
+        return isFutureLocal(this.state.next) ? "" : _t("Choose a time in the future.");
+    }
+
+    async save() {
+        this.state.error = this.problem;
+        if (this.state.error) {
             return;
         }
         try {

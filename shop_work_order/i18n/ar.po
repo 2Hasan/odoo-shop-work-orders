@@ -16,6 +16,54 @@ msgid "%(text)s (%(time)s, %(user)s)"
 msgstr "%(text)s (%(time)s، %(user)s)"
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "%s more open orders are not in this list. Use the search."
+msgstr "طلبات مفتوحة أخرى ليست في هذه القائمة: %s. استخدم البحث."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "%s more orders were found. Write more of the name or the number."
+msgstr "طلبات أخرى مطابقة لا تظهر هنا: %s. اكتب مزيداً من الاسم أو الرقم."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: choose the step of each file path."
+msgstr "%s: اختر خطوة كل ملف."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: every route needs at least one station. Delete the empty route."
+msgstr "%s: كل مسار عمل يحتاج إلى محطة واحدة على الأقل. احذف المسار الفارغ."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: the routes and file paths are saved, but not sent to the workshop yet."
+msgstr "%s: حُفظت مسارات العمل والملفات، ولم يُرسل الطلب إلى الورشة بعد."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: what was typed could not be saved."
+msgstr "%s: تعذّر حفظ ما كُتب."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/res_config_settings.py:0
+msgid "%s: write 0 or more."
+msgstr "%s: اكتب 0 أو أكثر."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "%s: write the description and the quantity."
+msgstr "%s: اكتب الوصف والكمية."
+
+#. module: shop_work_order
 #: model:ir.model.constraint,message:shop_work_order.constraint_shop_work_delivery_link_pos_order_unique
 msgid "A delivery receipt has one link."
 msgstr "لإيصال التوصيل رابط واحد."
@@ -36,6 +84,12 @@ msgstr "لا يمكن حذف خطوة منتهية."
 #: model:ir.model.constraint,message:shop_work_order.constraint_shop_work_handover_config_day_time_unique
 msgid "A handover is shown once per day, per time, per POS config."
 msgstr "يُعرض تسليم المناوبة مرة واحدة في اليوم لكل وقت ولكل نقطة بيع."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "A phone number has 7 to 15 digits. Check the number."
+msgstr "يتكوّن رقم الهاتف من 7 إلى 15 خانة. تحقق من الرقم."
 
 #. module: shop_work_order
 #. odoo-python
@@ -122,7 +176,7 @@ msgstr "أضف بنداً واحداً على الأقل قبل الإرسال �
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 msgid "Add file path"
-msgstr "إضافة مسار ملف"
+msgstr "إضافة ملف"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -134,7 +188,7 @@ msgstr "إضافة بند"
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 msgid "Add route"
-msgstr "إضافة مسار"
+msgstr "إضافة مسار عمل"
 
 #. module: shop_work_order
 #. odoo-python
@@ -156,7 +210,7 @@ msgid "All"
 msgstr "الكل"
 
 #. module: shop_work_order
-#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__pay_later_amount
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__amount_due
 msgid "Amount due"
 msgstr "مبلغ مستحق"
 
@@ -170,7 +224,7 @@ msgstr "مبلغ مستحق:"
 #. module: shop_work_order
 #: model:ir.model.fields,help:shop_work_order.field_shop_work_step__route
 msgid "An item can have several routes. Each runs on its own: a step waits only for the earlier groups of its own route."
-msgstr "يمكن أن يكون للبند أكثر من مسار، ويسير كل مسار وحده: لا تنتظر الخطوة إلا المجموعات السابقة في مسارها."
+msgstr "يمكن أن يكون للبند أكثر من مسار عمل، ويسير كل مسار وحده: لا تنتظر الخطوة إلا المجموعات السابقة في مسارها."
 
 #. module: shop_work_order
 #. odoo-python
@@ -261,6 +315,19 @@ msgstr "بانتظار التصميم"
 #: code:addons/shop_work_order/static/src/pos/dialogs/orders_popup.xml:0
 msgid "Back"
 msgstr "رجوع"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
+msgid "Back to Ready"
+msgstr "إرجاع إلى جاهز"
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "Back to Ready: the order had not left."
+msgstr "إرجاع إلى جاهز: لم يخرج الطلب من المحل."
 
 #. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_station__beep_count
@@ -370,17 +437,22 @@ msgstr "اختر أمر بيع أو فاتورة."
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/followup_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 msgid "Choose a time in the future."
 msgstr "اختر وقتاً في المستقبل."
 
 #. module: shop_work_order
-#. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/models/work_order.py:0
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 msgid "Choose at least one station."
 msgstr "اختر محطة واحدة على الأقل."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Choose at least one station: %s"
+msgstr "اختر محطة واحدة على الأقل: %s"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -396,12 +468,6 @@ msgstr "اختر الخطوة"
 
 #. module: shop_work_order
 #. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Choose the step of each file path."
-msgstr "اختر الخطوة لكل مسار ملف."
-
-#. module: shop_work_order
-#. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/controllers/station.py:0
 #: code:addons/shop_work_order/static/src/pos/orders/orders_list.xml:0
@@ -413,6 +479,12 @@ msgstr "إغلاق"
 #: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
 msgid "Close as “No reply”?"
 msgstr "هل تريد الإغلاق بسبب «لم يرد»؟"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Close without saving?"
+msgstr "هل تريد الإغلاق بدون حفظ؟"
 
 #. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_station__color
@@ -582,9 +654,16 @@ msgstr "العميل"
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/common.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 msgid "Customer Approved"
 msgstr "وافق العميل"
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/alerts.py:0
+msgid "Customer approved — send to the workshop"
+msgstr "وافق العميل، أرسل الطلب إلى الورشة"
 
 #. module: shop_work_order
 #: model:crm.lost.reason,name:shop_work_order.lost_reason_changed_mind
@@ -642,7 +721,7 @@ msgstr "حذف الصورة"
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 msgid "Delete route"
-msgstr "حذف المسار"
+msgstr "حذف مسار العمل"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -770,6 +849,18 @@ msgid "Did not answer"
 msgstr "لم يُجب"
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Did the customer take the order?"
+msgstr "هل استلم العميل الطلب؟"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Did the order reach the customer?"
+msgstr "هل وصل الطلب إلى العميل؟"
+
+#. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_create_wizard__display_name
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_delivery_link__display_name
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_device__display_name
@@ -846,20 +937,8 @@ msgstr "أدخل رقم الهاتف."
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Every item needs a description and a quantity."
-msgstr "كل بند يحتاج إلى وصف وكمية."
-
-#. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Every item needs at least one station."
-msgstr "كل بند يحتاج إلى محطة واحدة على الأقل."
-
-#. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "Every route needs at least one station. Delete the empty route."
-msgstr "كل مسار يحتاج إلى محطة واحدة على الأقل. احذف المسار الفارغ."
+msgid "Every step was finished before, so the order is ready."
+msgstr "كل الخطوات منتهية من قبل، لذلك أصبح الطلب جاهزاً."
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -886,6 +965,12 @@ msgstr "مسار الملف"
 #: code:addons/shop_work_order/static/src/pos/ticket/work_ticket.xml:0
 msgid "File:"
 msgstr "الملف:"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "Finished Orders"
+msgstr "الطلبات المنتهية"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -1091,12 +1176,6 @@ msgid "In parallel with"
 msgstr "بالتوازي مع"
 
 #. module: shop_work_order
-#. odoo-python
-#: code:addons/shop_work_order/models/res_config_settings.py:0
-msgid "Invalid handover time: %s"
-msgstr "وقت تسليم المناوبة غير صحيح: %s"
-
-#. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_create_wizard__invoice_id
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__invoice_id
 msgid "Invoice"
@@ -1114,6 +1193,13 @@ msgstr "متابع"
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
+msgid "Is the order still in the shop? It goes back to Ready."
+msgstr "هل ما زال الطلب في المحل؟ سيعود إلى «جاهز»."
+
+#. module: shop_work_order
+#. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/delivery_popup.js:0
 msgid "Is this delivery for %s?"
 msgstr "هل هذا التوصيل للطلب %s؟"
@@ -1124,6 +1210,12 @@ msgstr "هل هذا التوصيل للطلب %s؟"
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_step__item_id
 msgid "Item"
 msgstr "البند"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Item %s"
+msgstr "البند %s"
 
 #. module: shop_work_order
 #. odoo-python
@@ -1386,6 +1478,12 @@ msgstr "لا"
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/common.js:0
+msgid "No connection to the server. Try again in a moment."
+msgstr "لا يوجد اتصال بالخادم. حاول مرة أخرى بعد قليل."
+
+#. module: shop_work_order
+#. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
 #: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
@@ -1401,8 +1499,8 @@ msgstr "لا يوجد جهاز يخدم: %s"
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
-msgid "No earlier order matches this number."
-msgstr "لا يوجد طلب سابق بهذا الرقم."
+msgid "No earlier order that was approved matches this."
+msgstr "لا يوجد طلب سابق معتمد يطابق البحث."
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -1567,6 +1665,12 @@ msgstr "جهاز لكل حاسوب محمول مع رابطه، وجهاز لش�
 
 #. module: shop_work_order
 #. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "Only a finished order can go back to Ready."
+msgstr "لا يعود إلى «جاهز» إلا طلب منتهٍ."
+
+#. module: shop_work_order
+#. odoo-python
 #: code:addons/shop_work_order/models/work_step.py:0
 msgid "Only a finished step can be undone."
 msgstr "لا يمكن التراجع إلا عن خطوة منتهية."
@@ -1582,6 +1686,12 @@ msgstr "لا يمكن إرسال الطلب إلى العميل إلا إذا ك
 #: code:addons/shop_work_order/models/work_order.py:0
 msgid "Only an order awaiting design can reuse a previous approval."
 msgstr "لا يمكن إعادة استخدام موافقة سابقة إلا لطلب بانتظار التصميم."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "Only an order in the workshop, or ready, can go back to design."
+msgstr "لا يعود إلى التصميم إلا طلب في الورشة أو جاهز."
 
 #. module: shop_work_order
 #. odoo-python
@@ -1855,6 +1965,11 @@ msgid "Progress"
 msgstr "التقدم"
 
 #. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__pay_later_amount
+msgid "Put on account"
+msgstr "المسجّل على الحساب"
+
+#. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_item__qty
@@ -1967,15 +2082,16 @@ msgstr "أُعيد الطلب"
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+#: code:addons/shop_work_order/static/src/pos/ticket/work_ticket.xml:0
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_route_line__route_id
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_step__route
 msgid "Route"
-msgstr "المسار"
+msgstr "مسار العمل"
 
 #. module: shop_work_order
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Routes and shelves"
-msgstr "المسارات والرفوف"
+msgstr "مسارات العمل والرفوف"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -2054,22 +2170,22 @@ msgstr "حفظ كمسار جاهز"
 #: model:ir.ui.menu,name:shop_work_order.menu_shop_work_routes
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Saved Routes"
-msgstr "المسارات المحفوظة"
+msgstr "مسارات العمل المحفوظة"
 
 #. module: shop_work_order
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Saved Routes fill the steps of an item with one tap. Locations are the shelves for ready orders."
-msgstr "تملأ المسارات المحفوظة خطوات البند بضغطة واحدة. الأماكن هي رفوف الطلبات الجاهزة."
+msgstr "تملأ مسارات العمل المحفوظة خطوات البند بضغطة واحدة. الأماكن هي رفوف الطلبات الجاهزة."
 
 #. module: shop_work_order
 #: model:ir.model,name:shop_work_order.model_shop_work_route
 msgid "Saved workshop route"
-msgstr "مسار جاهز محفوظ"
+msgstr "مسار عمل محفوظ"
 
 #. module: shop_work_order
 #: model:ir.model,name:shop_work_order.model_shop_work_route_line
 msgid "Saved workshop route step"
-msgstr "خطوة مسار جاهز محفوظة"
+msgstr "خطوة مسار عمل محفوظ"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -2204,6 +2320,12 @@ msgid "Shift handover shown"
 msgstr "عُرض تسليم المناوبة"
 
 #. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/res_config_settings.py:0
+msgid "Shift handover: “%s” is not a time. Write the times like this: 16:45, 21:30"
+msgstr "تسليم المناوبة: «%s» ليس وقتاً. اكتب الأوقات هكذا: 16:45, 21:30"
+
+#. module: shop_work_order
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Shop"
 msgstr "المحل"
@@ -2265,6 +2387,12 @@ msgstr "أقل عدد من الثواني بين رنّتين للمحطة نف�
 #: code:addons/shop_work_order/controllers/station.py:0
 msgid "Show larger"
 msgstr "عرض بحجم أكبر"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "Someone else changed the items of this order. They are shown as saved."
+msgstr "غيّر شخص آخر بنود هذا الطلب. تظهر الآن كما حُفظت."
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -2358,7 +2486,7 @@ msgstr "خطوات هذه المحطة تحتاج إلى مسار ملف على 
 #. module: shop_work_order
 #: model:ir.model.fields,help:shop_work_order.field_shop_work_step__group
 msgid "Steps with the same group number in a route run in parallel."
-msgstr "الخطوات التي لها رقم المجموعة نفسه في المسار الواحد تعمل بالتوازي."
+msgstr "الخطوات التي لها رقم المجموعة نفسه في مسار العمل الواحد تعمل بالتوازي."
 
 #. module: shop_work_order
 #: model:ir.model.fields,help:shop_work_order.field_shop_work_route_line__group
@@ -2390,6 +2518,18 @@ msgstr "ساعة المحل. يجب أن تكون حواسيب الكاشير ع
 
 #. module: shop_work_order
 #. odoo-python
+#: code:addons/shop_work_order/models/work_step.py:0
+msgid "The customer has already taken it, so this step cannot be undone."
+msgstr "استلمه العميل، لذلك لا يمكن التراجع عن هذه الخطوة."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "The customer has not approved that order yet. Choose another one."
+msgstr "لم يوافق العميل على ذلك الطلب بعد. اختر طلباً آخر."
+
+#. module: shop_work_order
+#. odoo-python
 #: code:addons/shop_work_order/models/work_order.py:0
 msgid "The customer still owes %s. Take the payment first: customer list, Settle due accounts."
 msgstr "على العميل مبلغ %s. خذ المبلغ أولاً: قائمة العملاء، تسوية الحسابات المستحقة."
@@ -2410,6 +2550,12 @@ msgstr "أُرجع إيصال التوصيل، لذلك عاد الطلب إلى
 #: model:ir.model.fields,help:shop_work_order.field_shop_work_step__file_path
 msgid "The file of this step only. Without it the step uses the item's path, then the order's."
 msgstr "ملف هذه الخطوة فقط. إن لم يُحدَّد تستخدم الخطوة مسار البند، ثم مسار الطلب."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/wo_state.js:0
+msgid "The list of orders cannot be updated. Tell the manager."
+msgstr "تعذّر تحديث قائمة الطلبات. أخبر المدير."
 
 #. module: shop_work_order
 #. odoo-python
@@ -2456,6 +2602,12 @@ msgstr "يجب أن يكون موعد الاستلام في المستقبل."
 #: code:addons/shop_work_order/static/src/pos/dialogs/time_field.xml:0
 msgid "The shop is closed then. This is the next time it opens."
 msgstr "المحل مغلق في ذلك الوقت. هذا أول وقت يفتح فيه."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/common.js:0
+msgid "The work order settings cannot be read: this till asks nothing about work orders. Tell the manager."
+msgstr "تعذّرت قراءة إعدادات أوامر العمل: نقطة البيع هذه لا تسأل عن أوامر العمل. أخبر المدير."
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -2697,6 +2849,12 @@ msgid "What happened? (optional)"
 msgstr "ماذا حدث؟ (اختياري)"
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "What you typed here is lost if you close now."
+msgstr "إذا أغلقت الآن فسيضيع ما كتبته هنا."
+
+#. module: shop_work_order
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "When to alert"
 msgstr "متى يظهر التنبيه"
@@ -2816,6 +2974,19 @@ msgstr "جهاز الورشة (حاسوب المحطة أو شاشة العرض 
 #: model:ir.model,name:shop_work_order.model_shop_work_station
 msgid "Workshop station"
 msgstr "محطة الورشة"
+
+#. module: shop_work_order
+#: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
+msgid "Write 0 to turn an alert off."
+msgstr "اكتب 0 لإيقاف التنبيه."
+
+#. module: shop_work_order
+#. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+#: code:addons/shop_work_order/static/src/pos/dialogs/followup_popup.js:0
+msgid "Write what the customer wants."
+msgstr "اكتب ما يريده العميل."
 
 #. module: shop_work_order
 #. odoo-python

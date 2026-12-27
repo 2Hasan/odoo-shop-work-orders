@@ -1,7 +1,6 @@
 /* The work ticket for the cashier printer (spec 7.6). Printed on every send and on Reprint. */
 import { Component } from "@odoo/owl";
-import { _t } from "@web/core/l10n/translation";
-import { pickupParts } from "../common";
+import { nextArrow, pickupParts } from "../common";
 
 export class WorkTicket extends Component {
     static template = "shop_work_order.WorkTicket";
@@ -9,6 +8,10 @@ export class WorkTicket extends Component {
 
     get pickup() {
         return pickupParts(this.props.data.pickup);
+    }
+
+    get arrow() {
+        return ` ${nextArrow()} `;
     }
 
     /** One line per route: "[Printing ‖ CO2 Laser] → [Gluing & Assembly]", one bracket per parallel group.
@@ -20,9 +23,10 @@ export class WorkTicket extends Component {
             groups.set(step.group, [...(groups.get(step.group) || []), step.station]);
             routes.set(step.route, groups);
         }
-        const lines = [...routes.values()].map((groups) =>
-            [...groups.values()].map((stations) => `[${stations.join(" ‖ ")}]`).join(" → "));
-        return lines.length > 1 ? lines.map((line, index) => `${_t("Route")} ${index + 1}: ${line}`) : lines;
+        return [...routes.values()].map((groups, index) => ({
+            number: routes.size > 1 ? index + 1 : false,
+            groups: [...groups.values()].map((stations) => `[${stations.join(" ‖ ")}]`),
+        }));
     }
 
     /** The steps that have a file of their own. */

@@ -57,21 +57,25 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
   receipt.
 - **Orders panel** beside the products on wide screens (a dialog on smaller ones): *Needs Action* first,
   then the stages (*Awaiting Design*, *Awaiting Approval*, *In Workshop*, *Ready*, *Delivery*) and the
-  *Follow-ups*. Search by phone number or work-order number. A **Copy** button beside every customer number.
+  *Follow-ups*. A **Copy** button beside every customer number.
+- **Search** by phone number, customer or work-order number: the open orders come first, then the follow-ups,
+  then the last *Finished Orders*. When there are more, it says how many.
 - **Follow-up cards** for customers who are deciding: next call time, *No reply* with a note
   (*Did not answer*, *Phone switched off*…), a suggestion to close after repeated no replies,
   *Convert to Order*.
 - **Design and approval**: *Sent to Customer* with a follow-up time, *Customer Approved*, *Changes
   Requested* with what the customer asked. The designer sees the last change request at the top of the
-  order and every note written on it.
+  order and every note written on it. An approved order has an alert until it is sent to the workshop.
 - **Send to Workshop dialog**:
   - items **as sold** on the receipt (their name and quantity are not changed or deleted there);
   - **several routes per item**, and stations in **parallel** (`[Printing ‖ CO2 Laser] → [Gluing]`);
   - **saved routes** and *Same route for all items*;
   - **file paths** for the whole item or for one step, each with an optional **preview picture**
     (picked from the computer, or pasted with Ctrl+V);
-  - a **work ticket** for the workshop, printed on the receipt printer, with a version number.
-- **Ready shelf**: shelf location, *Contacted*, *Picked Up*.
+  - a **work ticket** for the workshop, printed on the receipt printer, with a version number;
+  - closing the dialog **keeps** what was typed; only the button sends the order.
+- **Ready shelf**: shelf location, *Contacted*, *Picked Up*. *Picked Up* and *Delivered* ask first, and
+  *Back to Ready* undoes one pressed by mistake.
 - **Partial pickup**: while part of an order is still in the workshop, the finished items can be handed
   over first. The order shows what was taken and what is left.
 - **Paid before it leaves**: *Picked Up* and *Out for Delivery* are refused while the customer still owes
@@ -96,6 +100,8 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
 - Work orders with their items, routes and steps; **Today's List**; reports: *Late Orders per Month*,
   *Average Time per Station*, *Design Revisions*, *Lost Reasons*, *Cards Converted to Orders*.
 - Configuration of stations, saved routes, devices (station pages), shelf locations and settings.
+- Salespeople and invoicing users can open a work order from its quotation or invoice. They read it; the
+  buttons are for POS managers.
 
 **Everywhere**
 
@@ -138,7 +144,7 @@ dbfilter = ^your_database_name$
 3. Restart the Odoo service.
 4. **Right away**, in **Apps**, open **Shop Work Orders** and press **Upgrade**, before anyone opens a work
    order: until the upgrade has run, the fields of a new version do not exist in the database yet.
-5. Reload the POS screens (F5).
+5. Reload the POS screens and the station pages (F5).
 
 Never uninstall the module to update it: uninstalling deletes its data.
 
@@ -152,9 +158,9 @@ Never uninstall the module to update it: uninstalling deletes its data.
 | Time zone | The shop's clock. The cashier computers must use the same time zone. |
 | Delivery product | A receipt with this product becomes a delivery order. |
 | Reminder categories | Products of these POS categories remind the cashier to create a work order. |
-| Alert thresholds | Due soon, design overdue, approval at risk, not picked up, suggest closing after N no replies… |
+| Alert thresholds | Due soon, design overdue, approval at risk, not picked up, suggest closing after N no replies… Write 0 to turn one off. |
 | Beep interval | The shortest time between two beeps of the same station. |
-| Handover times | When the shift handover question is asked, for example `16:45, 21:30`. |
+| Handover times | When the shift handover question is asked, for example `16:45, 21:30` or `4:45 PM`. Empty: never. |
 
 **Work Orders → Configuration**
 
@@ -179,6 +185,7 @@ take their orders and pay later (for example companies with a monthly account).
 4. **Workshop**: each station presses **Done** on its page; the next station hears a beep.
 5. **Ready**: choose the shelf, press **Contacted** after calling the customer, then **Picked Up** (or
    schedule the **delivery**). If the customer takes only the finished part first, use **Partial Pickup**.
+   Pressed on the wrong order? Search for it, open it under *Finished Orders*, and press **Back to Ready**.
 
 ## Workshop station pages
 
@@ -195,6 +202,9 @@ take their orders and pay later (for example companies with a monthly account).
 - **Time zone**: the POS computes times in the computer's time zone. Keep the cashier computers in the
   shop's time zone.
 - **Amount owed**: the check before an order leaves uses the customer's whole account, not this order alone.
+- **Amount due** on an order is what its receipt put on the customer's account, and never more than the
+  customer owes now. A payment does not say which receipt it is for, so with several unpaid orders each can
+  show its amount until the account is settled.
 - **Pictures**: they are made smaller in the browser before the upload (1920 pixels, JPEG). After an order
   is finished, Odoo removes the picture files during its daily cleanup.
 - **Clipboard**: on a server reached over plain `http://`, the browser offers no clipboard API; the Copy

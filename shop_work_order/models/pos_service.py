@@ -3,9 +3,11 @@ import re
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from psycopg2.errors import UniqueViolation
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
-from odoo.tools import html2plaintext
+from odoo.tools import html2plaintext, mute_logger
 
 ARABIC_INDIC_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')  # decision D7
 QUICK_OFFSETS = {
@@ -18,6 +20,14 @@ QUICK_DAYS = {'tomorrow_10': 1, 'day_after_10': 2}
 # A whole number without its country code has 7 to 10 digits (decision D13).
 LOCAL_DIGITS_MIN = 7
 LOCAL_DIGITS_MAX = 10
+PHONE_DIGITS_MAX = 15  # with the country code, anywhere in the world
+# The open orders the Orders screen lists; it says how many are left out.
+OPEN_LIMIT = 500
+# What one search shows: the open orders, then the last finished ones.
+FOUND_OPEN_LIMIT = 100
+FOUND_FINISHED_LIMIT = 20
+FINISHED = ('state', 'in', ['done', 'cancel'])
+OPEN = ('state', 'not in', ['done', 'cancel'])
 
 
 class ShopWorkPos(models.AbstractModel):
@@ -153,6 +163,8 @@ class ShopWorkPos(models.AbstractModel):
             'partner': order.partner_id.name or False,
             'phone': order.phone or False,
             'state': order.state,
+            # Approved by the customer and not sent yet: the state is still "approval", but it waits for us.
+            'approved': order.state == 'approval' and bool(order.approved_at),
             'urgency': order.urgency,
             'urgent': order.urgent,
             'is_sample': order.is_sample,
@@ -164,7 +176,7 @@ class ShopWorkPos(models.AbstractModel):
             'contacted_at': self._utc_string(order.contacted_at),
             'delivery_at': self._utc_string(order.delivery_datetime),
             'delivery_out_at': self._utc_string(order.delivery_out_at),
-            'amount_due': order.pay_later_amount,
+            'amount_due': order.amount_due,
             'on_account': bool(order.partner_id.wo_pays_on_account
                                or order.partner_id.commercial_partner_id.wo_pays_on_account),
             'items': [{
@@ -188,6 +200,8 @@ class ShopWorkPos(models.AbstractModel):
         Partner = self.env['res.partner'].sudo()
         partner = self._partners_by_digits(digits)[:1]
         if not partner:
+            if not LOCAL_DIGITS_MIN <= len(digits.removeprefix('00')) <= PHONE_DIGITS_MAX:
+                raise UserError(_("A phone number has 7 to 15 digits. Check the number."))
             number = self._number_to_save(phone_raw)
             partner = Partner.create({'name': number, 'phone': number})
         return {'id': partner.id, 'name': partner.name, 'phone': partner.phone or partner.mobile}
@@ -206,6 +220,11 @@ class ShopWorkPos(models.AbstractModel):
     @api.model
     def wo_create_followup(self, partner_id, phone, summary, next_at, waiting_on):
         self._check_pos_user()
+        if not (summary or '').strip():
+            raise UserError(_("Write what the customer wants."))
+        # Two saves at the same moment both saw no open card and made one each. PostgreSQL refuses the second
+        # write of the customer, and Odoo runs that save again (see shop.work.order._lock_row).
+        self.env.cr.execute('UPDATE res_partner SET write_date = write_date WHERE id = %s', (partner_id,))
         Lead = self.env['crm.lead'].sudo()
         next_at = self._dt(next_at)
         lead_id = self.wo_open_card_for_partner(partner_id)
@@ -246,7 +265,7 @@ class ShopWorkPos(models.AbstractModel):
             'urgent': urgent,
             'lead_id': lead.id,
             'is_sample': True,
-            'company_id': lead.company_id.id,
+            'company_id': (lead.company_id or self.env.company).id,
         })
         return order.id
 
@@ -281,21 +300,108 @@ class ShopWorkPos(models.AbstractModel):
         return self.env['shop.work.order'].sudo().search_count(self._companies() + [
             ('pickup_datetime', '>=', start),
             ('pickup_datetime', '<', end),
-            ('state', 'not in', ['done', 'cancel']),
+            OPEN,
         ])
 
+    # ----- search (spec 7.3) ----------------------------------------------
+
     @api.model
-    def wo_search(self, query):
+    def _partners_by_text(self, text):
+        """The customers whose number has these digits; none for a search without digits."""
+        digits = self._normalize_phone(text)
+        return self._partners_by_digits(digits, partial=True) if digits else self.env['res.partner']
+
+    @api.model
+    def _orders_domain(self, text):
+        """Orders by their number, or by the customer's name or phone number."""
+        return self._companies() + [
+            '|', '|', ('name', 'ilike', text), ('partner_id.name', 'ilike', text),
+            ('partner_id', 'in', self._partners_by_text(text).ids),
+        ]
+
+    @api.model
+    def wo_find(self, query):
+        """The search of the Orders screen. A regular customer has many finished orders: the open ones come
+        first, then the last finished ones, and "more" says how many are left out. The open follow-up cards
+        are found by the same words, and by what is written on them (the check of 24/12/2026)."""
         self._check_pos_user()
         text = (query or '').strip()
-        digits = self._normalize_phone(text)
+        if not text:
+            return {'orders': [], 'followups': [], 'more': 0}
+        WO = self.env['shop.work.order'].sudo()
+        domain = self._orders_domain(text)
+        orders = (WO.search(domain + [OPEN], limit=FOUND_OPEN_LIMIT)
+                  + WO.search(domain + [FINISHED], order='id desc', limit=FOUND_FINISHED_LIMIT))
+        return {
+            'orders': [self._card(order) for order in orders],
+            'followups': self._find_followups(text),
+            'more': WO.search_count(domain) - len(orders),
+        }
+
+    @api.model
+    def _find_followups(self, text):
+        partner_ids = self._partners_by_text(text).ids
+        words = text.casefold()
+
+        def matches(card):
+            # A note ends with "(20/12 3:00 PM, Ali)": who wrote it is not what the customer wants.
+            notes = [re.sub(r'\([^()]*\)\s*$', '', note) for note in card['summaries']]
+            return card['partner_id'] in partner_ids or any(
+                words in (written or '').casefold() for written in (card['name'], card['partner'], *notes))
+
+        return [card for card in self._followup_cards() if matches(card)]
+
+    @api.model
+    def wo_search_approved(self, order_id, query):
+        """The orders "Previously Approved" can use for this one, the newest first (spec 7.4)."""
+        self._check_pos_user()
+        text = (query or '').strip()
         if not text:
             return []
-        domain = ['|', ('name', 'ilike', text), ('partner_id.name', 'ilike', text)]
-        if digits:
-            domain = ['|', ('partner_id', 'in', self._partners_by_digits(digits, partial=True).ids)] + domain
-        orders = self.env['shop.work.order'].sudo().search(self._companies() + domain, limit=20)
+        WO = self.env['shop.work.order'].sudo()
+        orders = WO.search(self._orders_domain(text) + [('id', '!=', order_id)] + WO._approved_before(),
+                           order='id desc', limit=FOUND_FINISHED_LIMIT)
         return [self._card(order) for order in orders]
+
+    # ----- the Orders screen (spec 7.3) -----------------------------------
+
+    @api.model
+    def _things(self, alerts):
+        """What there is to act on: an order with two alerts is one card in the list, and all the silent laptops
+        are one line. The number on the buttons counts these (the check of 24/12/2026)."""
+        def thing(alert):
+            for record in ('order_id', 'lead_id', 'pos_order_id'):
+                if alert.get(record):
+                    return record, alert[record]
+            return 'devices', alert['key']
+
+        return len({thing(alert) for alert in alerts})
+
+    @api.model
+    def _followup_cards(self):
+        """The open follow-up cards (spec 7.2): those waiting on us first, then by their time."""
+        leads = self.env['crm.lead'].sudo().search([
+            ('type', '=', 'opportunity'),
+            ('stage_id.is_won', '=', False),
+            ('waiting_on', '!=', False),
+            ('company_id', 'in', [False, *self.env.companies.ids]),
+        ])
+        cards = []
+        for lead in sorted(leads, key=lambda l: (l.waiting_on != 'us', l.next_followup_at or datetime.max)):
+            notes = lead.message_ids.filtered(lambda m: m.message_type == 'comment' and m.body)
+            cards.append({
+                'id': lead.id,
+                'name': lead.name,
+                'partner': lead.partner_id.name or False,
+                'partner_id': lead.partner_id.id or False,
+                'phone': lead.partner_id.phone or lead.partner_id.mobile or False,
+                'waiting_on': lead.waiting_on,
+                'next_followup_at': self._utc_string(lead.next_followup_at),
+                'no_reply_count': lead.no_reply_count,
+                'summaries': [html2plaintext(body) for body in notes.sorted('id', reverse=True)[:3].mapped('body')],
+                'last_summary': lead.last_summary or '',
+            })
+        return cards
 
     @api.model
     def wo_orders_summary(self):
@@ -303,42 +409,23 @@ class ShopWorkPos(models.AbstractModel):
         self._check_pos_user()
         WO = self.env['shop.work.order'].sudo()
         alerts = self.env['shop.work.alerts']._compute()
-        open_orders = WO.search(self._companies() + [('state', 'not in', ['done', 'cancel'])],
-                                order='urgent desc, pickup_datetime, id', limit=300)
+        open_domain = self._companies() + [OPEN]
+        open_orders = WO.search(open_domain, order='urgent desc, pickup_datetime, id', limit=OPEN_LIMIT)
         tabs = {state: [] for state in ('design', 'approval', 'workshop', 'ready', 'delivery')}
         for order in open_orders:
             # A ready delivery order waits for its delivery, not on the shelf: its own tab (the shop's
             # request of 19/12/2026). Before that it stays in its stage, for the designer and the workshop.
             tab = 'delivery' if order.state == 'ready' and order.is_delivery else order.state
             tabs[tab].append(self._card(order))
-        leads = self.env['crm.lead'].sudo().search([
-            ('type', '=', 'opportunity'),
-            ('stage_id.is_won', '=', False),
-            ('waiting_on', '!=', False),
-            ('company_id', 'in', [False, *self.env.companies.ids]),
-        ])
-        followups = []
-        for lead in sorted(leads, key=lambda l: (l.waiting_on != 'us', l.next_followup_at or datetime.max)):
-            notes = lead.message_ids.filtered(lambda m: m.message_type == 'comment' and m.body)
-            summaries = [html2plaintext(body) for body in notes.sorted('id', reverse=True)[:3].mapped('body')]
-            followups.append({
-                'id': lead.id,
-                'name': lead.name,
-                'partner': lead.partner_id.name or False,
-                'partner_id': lead.partner_id.id or False,
-                'phone': lead.partner_id.phone or lead.partner_id.mobile or False,
-                'waiting_on': lead.waiting_on,
-                'next_followup_at': fields.Datetime.to_string(lead.next_followup_at) if lead.next_followup_at else False,
-                'no_reply_count': lead.no_reply_count,
-                'summaries': summaries,
-                'last_summary': lead.last_summary or '',
-            })
         return {
-            'count': len(alerts),
+            'count': self._things(alerts),
+            # The sound follows this one, so a new problem on a late order is heard too (criterion 21).
+            'alert_count': len(alerts),
             'alerts': [{k: (fields.Datetime.to_string(v) if isinstance(v, datetime) else v)
                         for k, v in alert.items()} for alert in alerts],
             'tabs': tabs,
-            'followups': followups,
+            'hidden_orders': WO.search_count(open_domain) - len(open_orders),
+            'followups': self._followup_cards(),
         }
 
     # ----- handover (spec 7.5) -------------------------------------------
@@ -361,9 +448,15 @@ class ShopWorkPos(models.AbstractModel):
     def wo_handover_mark(self, config_id, time_str):
         self._check_pos_user()
         local = self._shop_local(self.env['shop.work.order']._now())
-        self.env['shop.work.handover'].sudo().create({
-            'config_id': config_id, 'day': local.date(), 'time_str': time_str,
-        })
+        Handover = self.env['shop.work.handover'].sudo()
+        if time_str not in Handover.search([
+            ('config_id', '=', config_id), ('day', '=', local.date()),
+        ]).mapped('time_str'):
+            try:
+                with mute_logger('odoo.sql_db'), self.env.cr.savepoint():
+                    Handover.create({'config_id': config_id, 'day': local.date(), 'time_str': time_str})
+            except UniqueViolation:
+                pass  # another computer of this till answered at the same moment
         return True
 
     # ----- order actions dispatched from the POS (spec 7.4) ---------------
@@ -399,6 +492,7 @@ class ShopWorkPos(models.AbstractModel):
             'partial_pickup': lambda: order.action_partial_pickup(payload.get('item_ids') or []),
             'delivered': lambda: order.action_delivered(),
             'returned': lambda: order.action_returned(),
+            'back_to_ready': lambda: order.action_back_to_ready(),
             'set_urgent': lambda: order.write({'urgent': bool(payload.get('urgent'))}),
             'set_pickup': lambda: order.write({'pickup_datetime': self._dt(payload['pickup_datetime'])}),
             'cancel': lambda: order.action_cancel(),

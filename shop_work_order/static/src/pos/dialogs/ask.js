@@ -1,8 +1,13 @@
-/* A Yes/No question. Closing it without an answer is a third result. */
+/* Dialogs that are waited for. */
 import { _t } from "@web/core/l10n/translation";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
-/** Resolves to true (Yes), false (No) or undefined (closed without an answer). */
+/** Opens a dialog; the promise ends when it is closed. */
+export function showDialog(dialog, component, props) {
+    return new Promise((resolve) => dialog.add(component, props, { onClose: resolve }));
+}
+
+/** A question. Resolves to true (Yes), false (No) or undefined (closed without an answer). */
 export function askYesNo(dialog, title, body) {
     return new Promise((resolve) => {
         dialog.add(
