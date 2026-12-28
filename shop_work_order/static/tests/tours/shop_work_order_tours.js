@@ -11,6 +11,7 @@ import * as PartnerList from "@point_of_sale/../tests/tours/utils/partner_list_u
 import * as PaymentScreen from "@point_of_sale/../tests/tours/utils/payment_screen_util";
 import * as ProductScreen from "@point_of_sale/../tests/tours/utils/product_screen_util";
 import * as ReceiptScreen from "@point_of_sale/../tests/tours/utils/receipt_screen_util";
+import * as TicketScreen from "@point_of_sale/../tests/tours/utils/ticket_screen_util";
 
 /* The same flow runs in both languages (criterion 49). Arabic terms: spec 15.2. */
 const ENGLISH = {
@@ -262,8 +263,123 @@ const numbersInArabic = () => [
     see(`${ACTIVE} .wo-send .wo-route:contains("←"):not(:contains("→"))`),
 ];
 
+/** The Work Order button of a paid receipt, in Odoo's Orders screen (the shop's request of 28/12/2026). */
+const RECEIPT_BUTTON = ".ticket-screen .wo-receipt-button";
+
+const paidReceiptInArabic = () => [
+    closeDialog(), // the order
+    closeDialog(), // the list of orders
+    ReceiptScreen.clickNextOrder(),
+    Chrome.clickMenuOption("الطلبات"),
+    TicketScreen.selectFilter("مدفوع"),
+    TicketScreen.selectOrder("Tour Customer"),
+    // The order made at the payment: the button has its number, and opens it.
+    see(`${RECEIPT_BUTTON}.btn-warning:contains("أمر عمل · WO-")`),
+    click(RECEIPT_BUTTON),
+    stateIs("design"),
+    see(`${ACTIVE} .modal-body:contains("Blue vinyl")`),
+];
+
 addTour("shop_work_order_sale", () => workOrderSale(ENGLISH));
-addTour("shop_work_order_sale_ar", () => [workOrderSale(ARABIC), numbersInArabic()]);
+addTour("shop_work_order_sale_ar", () => [workOrderSale(ARABIC), numbersInArabic(), paidReceiptInArabic()]);
+
+// ----- a receipt that is already paid (the shop's request of 28/12/2026) ------
+
+/** The receipts of this tour were paid at another till: only a search shows them. */
+const findReceipt = (field, word, number) => [
+    edit(".pos-search-bar input", word),
+    // The name of the field: each line of the list also repeats the word that was typed.
+    click(`.pos-search-bar .search ul .field:contains("${field}")`),
+    TicketScreen.selectOrder(number),
+];
+const confirmDialog = () => click(`${ACTIVE} .modal-footer .btn-primary`);
+
+addTour("shop_work_order_old_receipt", () => [
+    openRegister(),
+    Chrome.clickMenuOption("Orders"),
+    TicketScreen.selectFilter("Paid"),
+    findReceipt("Customer", "Tour Customer", "00099-001-0001"),
+    see(`${RECEIPT_BUTTON}.btn-light:contains("Work Order"):not(:contains("WO-"))`),
+    {
+        content: "two presses at once open one dialog",
+        trigger: RECEIPT_BUTTON,
+        run: ({ anchor }) => {
+            anchor.click();
+            anchor.click();
+        },
+    },
+    dialogTitle("Work Order"),
+    quickTime("Tomorrow 10 AM"),
+    edit(`${ACTIVE} textarea`, "Blue vinyl"),
+    confirmDialog(),
+    see(`body:not(:has(.modal)) .o_notification:contains("created"):contains("WO-")`),
+    {
+        content: "the button has the number and stays inside its place",
+        trigger: `${RECEIPT_BUTTON}.btn-warning:contains("Work Order"):contains("WO-")`,
+        run: ({ anchor }) => {
+            document.body.dataset.firstOrder = anchor.textContent.trim();
+            expectTrue("no cut text", anchor.scrollWidth <= anchor.clientWidth + 1);
+        },
+    },
+    // Printed again, the receipt says when to come, and the number.
+    {
+        content: "keep the printed receipt as text",
+        trigger: "body",
+        run: () => {
+            window.print = () => {
+                document.body.dataset.receipt = document.querySelector(".render-container").textContent;
+            };
+        },
+    },
+    TicketScreen.clickControlButton("Print Receipt"),
+    see(`body[data-receipt*="Pickup Time"][data-receipt*="WO-"]`),
+    // Pressed again, it opens the order. It is cancelled there.
+    click(RECEIPT_BUTTON),
+    stateIs("design"),
+    see(`${ACTIVE} .modal-body:contains("Plain Card"):contains("Blue vinyl")`),
+    dialogButton("Cancel work order"),
+    dialogButton("Yes"),
+    stateIs("cancel"),
+    closeDialog(),
+    // The receipt can have another one, after a question with the number of the cancelled one.
+    click(RECEIPT_BUTTON),
+    see(`${ACTIVE} .modal-body:contains("WO-"):contains("was cancelled")`),
+    dialogButton("No"),
+    see(`body:not(:has(.modal))`),
+    click(RECEIPT_BUTTON),
+    dialogButton("Yes"),
+    see(`${ACTIVE} textarea:value("Blue vinyl")`),
+    confirmDialog(), // with the time and the note of the first one
+    {
+        content: "the button has the number of the new order",
+        trigger: RECEIPT_BUTTON,
+        run: async ({ anchor }) => {
+            const isNew = () => anchor.textContent.trim() !== document.body.dataset.firstOrder;
+            for (let tries = 0; tries < 100 && !isNew(); tries++) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            expectTrue("another number", isNew() && anchor.textContent.includes("WO-"));
+        },
+    },
+    // A receipt without a customer: the cashier chooses one for the work order.
+    findReceipt("Receipt Number", "00099-001-0002", "00099-001-0002"),
+    see(`${RECEIPT_BUTTON}.btn-light`),
+    click(RECEIPT_BUTTON),
+    see(`.o_notification:contains("This receipt has no customer")`),
+    edit(".modal .input-group input", "Tour Customer"),
+    PartnerList.clickPartner("Tour Customer"),
+    dialogTitle("Work Order"),
+    quickTime("Tomorrow 10 AM"),
+    confirmDialog(),
+    see(`${RECEIPT_BUTTON}.btn-warning:contains("WO-")`),
+    // Everything on it was refunded, and the refund itself.
+    findReceipt("Receipt Number", "00099-001-0003", "00099-001-0003"),
+    see(`${RECEIPT_BUTTON}.btn-light`),
+    click(RECEIPT_BUTTON),
+    see(`.o_notification:contains("There is nothing to make on this receipt")`),
+    findReceipt("Receipt Number", "00099-001-0004", "00099-001-0004"),
+    see(`.ticket-screen:not(:has(.wo-receipt-button)) .control-buttons`),
+]);
 
 // ----- criterion 5: the reminder, answered No -------------------------------
 

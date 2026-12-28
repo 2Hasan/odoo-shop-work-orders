@@ -39,8 +39,9 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
             Done ◄── Picked Up / Delivered ◄── Ready ◄── In Workshop ◄── Send to Workshop
 ```
 
-- A **work order** is created from a POS receipt (the cashier presses *Work Order* before payment), from a
-  sales order or an invoice, or from a follow-up card (*Convert to Order*, or a *Sample Work Order*).
+- A **work order** is created from a POS receipt (the cashier presses *Work Order* before payment, or later
+  on the paid receipt), from a sales order or an invoice, or from a follow-up card (*Convert to Order*, or a
+  *Sample Work Order*).
 - Each **item** of the order gets one or more **routes** through the workshop **stations**
   (for example *Printing → Lamination* and, on its own, *CO2 Laser → Gluing*).
 - Every station sees its own work on a **station page**. When a station presses *Done*, the next step of
@@ -55,6 +56,9 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
 - **Work Order button** on the product screen: pickup time with quick choices (*In 1 hour*, *Tomorrow
   10 AM*…), *Urgent*, a note for the workshop. The pickup time and the work-order number are printed on the
   receipt.
+- **Work Order button on a paid receipt**, in Odoo's *Orders* screen: it makes the work order of an old
+  receipt with its customer and its products, without what was refunded, or opens the one it already has.
+  Printed again, the receipt has the pickup time and the number.
 - **Orders panel** beside the products on wide screens (a dialog on smaller ones): *Needs Action* first,
   then the stages (*Awaiting Design*, *Awaiting Approval*, *In Workshop*, *Ready*, *Delivery*) and the
   *Follow-ups*. A **Copy** button beside every customer number.
@@ -177,6 +181,8 @@ take their orders and pay later (for example companies with a monthly account).
 
 1. **Sale**: add the products, press **Work Order**, choose the pickup time, then take the payment. The
    receipt shows the work-order number and the pickup time.
+   Already paid? Open **☰ → Orders**, change *All active orders* to **Paid**, choose the receipt, and press
+   **Work Order**.
 2. **Design**: open the order from the panel, press **Sent to Customer** when the design is sent, and
    **Customer Approved** when the customer agrees (or **Changes Requested**, with what to change).
 3. **Send to Workshop**: for each item, tap the stations in order (**‖ Parallel** before a station runs it
@@ -201,6 +207,8 @@ take their orders and pay later (for example companies with a monthly account).
 
 - **Time zone**: the POS computes times in the computer's time zone. Keep the cashier computers in the
   shop's time zone.
+- **Old receipts**: without a search word, Odoo's *Orders* screen lists only the receipts of this till. Search
+  by receipt number, date or customer to find those of the other tills.
 - **Amount owed**: the check before an order leaves uses the customer's whole account, not this order alone.
 - **Amount due** on an order is what its receipt put on the customer's account, and never more than the
   customer owes now. A payment does not say which receipt it is for, so with several unpaid orders each can

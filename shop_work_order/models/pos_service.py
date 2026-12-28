@@ -9,6 +9,8 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext, mute_logger
 
+from .pos_order import PAID
+
 ARABIC_INDIC_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')  # decision D7
 QUICK_OFFSETS = {
     'in_1h': timedelta(hours=1),
@@ -593,6 +595,54 @@ class ShopWorkPos(models.AbstractModel):
         self._check_pos_user()
         self.env['pos.order'].sudo().browse(order_id)._wo_defer_delivery()
         return True
+
+    # ----- a receipt that is already paid (the shop's request of 28/12/2026) ---
+
+    @api.model
+    def _paid_receipt(self, order_id):
+        """The receipt, read with the cashier's own rights first: sudo() skips the company rule (spec 11)."""
+        self._check_pos_user()
+        receipt = self.env['pos.order'].browse(order_id)
+        receipt.check_access('read')
+        receipt = receipt.sudo()
+        if receipt.state not in PAID:
+            raise UserError(_("This receipt is not paid yet."))
+        return receipt
+
+    @api.model
+    def _check_something_to_make(self, receipt):
+        if not receipt._wo_default_lines():
+            raise UserError(_("There is nothing to make on this receipt: its products were refunded, "
+                              "or it has only a delivery."))
+
+    @api.model
+    def wo_receipt_work_order(self, order_id):
+        """What the Work Order button of a paid receipt does: open the order with this id, or make one. A receipt
+        with nothing to make is refused. "cancelled" is the number of the order it had before."""
+        receipt = self._paid_receipt(order_id)
+        work_order = receipt._wo_in_use()
+        if not work_order:
+            self._check_something_to_make(receipt)
+        return {'id': work_order.id, 'cancelled': not work_order and receipt.wo_name}
+
+    @api.model
+    def wo_create_from_receipt(self, order_id, pickup_datetime, urgent=False, note=False, partner_id=False):
+        """Make the work order of a paid receipt. One receipt has one work order (rule 9.2). The customer is the
+        one on the receipt; partner_id is the choice of the cashier when it has none."""
+        receipt = self._paid_receipt(order_id)
+        work_order = receipt._wo_in_use()
+        if work_order:
+            raise UserError(_("This receipt already has the work order %s.") % work_order.name)
+        self._check_something_to_make(receipt)
+        partner = receipt.partner_id or self.env['res.partner'].sudo().browse(partner_id).exists()
+        if not partner:
+            raise UserError(_("A work order and a delivery need a customer. Choose a customer first."))
+        work_order = receipt._wo_create_later(partner, {
+            'wo_pickup_datetime': self._dt(pickup_datetime),
+            'wo_urgent': urgent,
+            'wo_note': note,
+        })
+        return {'id': work_order.id, 'name': work_order.name}
 
     # ----- POS settings and the route builder (spec 7.1, 7.4) --------------
 

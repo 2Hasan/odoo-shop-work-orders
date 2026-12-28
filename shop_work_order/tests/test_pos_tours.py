@@ -2,6 +2,7 @@
 import re
 from datetime import timedelta
 from unittest import mock
+from uuid import uuid4
 
 from odoo import api, fields
 from odoo.exceptions import UserError
@@ -193,6 +194,52 @@ class TestPosTours(PosTourCommon):
             self.url_open(asset, timeout=300)
         self.start_pos_tour('shop_work_order_sale_ar')
         self._check_work_order_sale()
+
+    def _old_receipts(self):
+        """Receipts of another till, paid 40 days ago; its register is closed. The last two: a sale and its refund."""
+        till = self.env['pos.config'].create({'name': 'Old till'})
+        till.open_ui()
+        session = till.current_session_id
+        session.set_opening_control(0, None)
+
+        def receipt(number, product, quantity, partner=None, refunded=None):
+            total = quantity * 10
+            order = self.env['pos.order'].create({
+                'session_id': session.id, 'company_id': session.company_id.id, 'partner_id': partner and partner.id,
+                # The till finds a receipt by its uuid: each one made at a till has it.
+                'pos_reference': '00099-001-%04d' % number, 'uuid': str(uuid4()),
+                'amount_tax': 0, 'amount_total': total, 'amount_paid': 0, 'amount_return': 0,
+                'lines': [(0, 0, {
+                    'name': 'Line %s' % number, 'uuid': str(uuid4()),
+                    'product_id': product.id, 'full_product_name': product.name,
+                    'qty': quantity, 'price_unit': 10, 'price_subtotal': total, 'price_subtotal_incl': total,
+                    'refunded_orderline_id': refunded and refunded.lines.id,
+                })],
+            })
+            bank = till.payment_method_ids.filtered(lambda method: method.type == 'bank')[:1]
+            order.add_payment({'pos_order_id': order.id, 'amount': total, 'payment_method_id': bank.id})
+            order.action_pos_order_paid()
+            return order
+
+        receipts = [receipt(1, self.plain, 2, self.customer), receipt(2, self.plain, 1)]
+        refunded = receipt(3, self.plain, 1, self.customer)
+        receipt(4, self.plain, -1, self.customer, refunded)
+        session.action_pos_session_closing_control()
+        self.assertEqual(session.state, 'closed')
+        session.order_ids.date_order = fields.Datetime.now() - timedelta(days=40)
+        return receipts
+
+    def test_tour_old_receipt(self):
+        """The shop's request of 28/12/2026: the cashier makes the work order of a receipt that was paid before."""
+        receipt, nameless = self._old_receipts()
+        self.start_pos_tour('shop_work_order_old_receipt', timeout=120)
+        cancelled, work_order = self._work_order_of(receipt).sorted('id')
+        self.assertEqual((cancelled.state, work_order.state), ('cancel', 'design'))
+        self.assertEqual((work_order.partner_id, work_order.note), (self.customer, 'Blue vinyl'))
+        self.assertEqual([(item.name, item.qty) for item in work_order.item_ids], [('Plain Card', 2)])
+        self.assertEqual(work_order.pickup_datetime, cancelled.pickup_datetime)
+        self.assertEqual(self._work_order_of(nameless).partner_id, self.customer)
+        self.assertFalse(nameless.partner_id)
 
     def test_tour_reminder_no(self):
         """Criterion 5: the reminder appears for a configured category; No leaves no trace."""

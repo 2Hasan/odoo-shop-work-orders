@@ -2,8 +2,11 @@
 import logging
 
 from odoo import _, api, fields, models
+from odoo.tools import float_round
 
 _logger = logging.getLogger(__name__)
+
+PAID = ('paid', 'done', 'invoiced')
 
 
 class PosOrder(models.Model):
@@ -22,8 +25,10 @@ class PosOrder(models.Model):
 
     def _compute_wo_batch(self):
         rows = self.env['shop.work.order'].sudo().search_read(
-            [('pos_order_id', 'in', self.ids)], ['pos_order_id', 'name'], order='id',
+            [('pos_order_id', 'in', self.ids)], ['pos_order_id', 'name', 'state'], order='id desc',
         )
+        # A receipt whose order was cancelled can have another one: its number is the one in use.
+        rows.sort(key=lambda row: row['state'] == 'cancel')
         names, counts = {}, {}
         for row in rows:
             order_id = row['pos_order_id'][0]
@@ -48,6 +53,14 @@ class PosOrder(models.Model):
 
     def _wo_existing(self):
         return self.env['shop.work.order'].sudo().search([('pos_order_id', '=', self.id)], limit=1)
+
+    def _wo_in_use(self):
+        """The work order of this receipt that is not cancelled, also one made from its invoice."""
+        self.ensure_one()
+        return self.env['shop.work.order'].sudo().search([
+            ('state', '!=', 'cancel'),
+            '|', ('pos_order_id', '=', self.id), ('invoice_id', 'in', self.account_move.ids),
+        ], limit=1)
 
     def _wo_pay_later_amount(self):
         return sum(self.payment_ids.filtered(
@@ -74,7 +87,7 @@ class PosOrder(models.Model):
             self._wo_discount_product().id,
         }
         return self.lines.filtered(lambda line: (
-            line.qty > 0
+            line._wo_quantity() > 0
             and not line.combo_line_ids
             and line.product_id.id not in excluded
         ))
@@ -85,16 +98,16 @@ class PosOrder(models.Model):
             Item.create({
                 'work_order_id': work_order.id,
                 'name': line.product_id.name,
-                'qty': line.qty,
+                'qty': line._wo_quantity(),
                 'product_id': line.product_id.id,
                 'pos_line_ids': [(6, 0, line.ids)],
             })
 
-    def _wo_create_from_order(self):
+    def _wo_create_from_order(self, partner=None):
         """Create the work order for this confirmed POS order (spec 7.1, 10.2)."""
         self.ensure_one()
         work_order = self.env['shop.work.order'].sudo().create({
-            'partner_id': self.partner_id.id,
+            'partner_id': (partner or self.partner_id).id,
             'pickup_datetime': self.wo_pickup_datetime,
             'urgent': self.wo_urgent,
             'note': self.wo_note,
@@ -110,12 +123,30 @@ class PosOrder(models.Model):
                 work_order._wo_apply_conversion(lead)
         return work_order
 
+    def _wo_create_later(self, partner, values):
+        """The work order of a receipt that is already paid (the shop's request of 28/12/2026). The receipt keeps
+        what was asked for, as at the payment: printed again, it has the pickup time and the number."""
+        self.ensure_one()
+        # Two tills at the same moment: PostgreSQL refuses the second of these writes, and Odoo runs that request
+        # again, with the order the first one made (see shop.work.order._lock_row).
+        self.write(dict(values, wo_requested=True))
+        work_order = self._wo_create_from_order(partner)
+        delivery = self._wo_delivery_product_id()
+        link = self.env['shop.work.delivery.link'].sudo().search([('pos_order_id', '=', self.id)], limit=1)
+        # A delivery on the receipt is for this order, unless it was given to other orders or the employee
+        # still has to say which one it is for (spec 7.1).
+        if link.state != 'pending' and not link.work_order_ids and any(
+                line.product_id.id == delivery and line._wo_quantity() > 0 for line in self.lines):
+            work_order.is_delivery = True
+            self.wo_delivery_processed = True
+        return work_order
+
     def _process_saved_order(self, draft):
         res = super()._process_saved_order(draft)
         if draft:
             return res
         for order in self:
-            if order.state not in ('paid', 'done', 'invoiced'):
+            if order.state not in PAID:
                 continue
             if order.refunded_order_id:
                 order._wo_safe(order._wo_handle_refund)
@@ -156,3 +187,15 @@ class PosOrder(models.Model):
         for work_order in work_orders:
             work_order.action_cancel()
             work_order.message_post(body=_("Cancelled: the order was fully refunded."))
+
+
+class PosOrderLine(models.Model):
+    _inherit = 'pos.order.line'
+
+    def _wo_quantity(self):
+        """What is left of this line to make: what was sold, minus the refunds that are paid. Odoo's own
+        refunded_qty counts a refund as soon as it is on the screen (spec 10.2)."""
+        self.ensure_one()
+        refunds = self.refund_orderline_ids.filtered(lambda line: line.order_id.state in PAID)
+        digits = self.env['decimal.precision'].precision_get('Product Unit of Measure')
+        return float_round(self.qty + sum(refunds.mapped('qty')), precision_digits=digits)

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 18.0+e-20260201\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 17:00+0000\n"
-"PO-Revision-Date: 2026-12-25 17:00+0000\n"
+"POT-Creation-Date: 2026-12-27 22:13+0000\n"
+"PO-Revision-Date: 2026-12-27 22:13+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -117,6 +117,8 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
 #: code:addons/shop_work_order/static/src/pos/payment/payment_patch.js:0
 msgid "A work order and a delivery need a customer. Choose a customer first."
 msgstr ""
@@ -1895,6 +1897,11 @@ msgid "Picture"
 msgstr ""
 
 #. module: shop_work_order
+#: model:ir.model,name:shop_work_order.model_pos_order_line
+msgid "Point of Sale Order Lines"
+msgstr ""
+
+#. module: shop_work_order
 #: model:ir.model,name:shop_work_order.model_pos_order
 msgid "Point of Sale Orders"
 msgstr ""
@@ -2647,10 +2654,24 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "The work order %s of this receipt was cancelled. Make a new one?"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/common.js:0
 msgid ""
 "The work order settings cannot be read: this till asks nothing about work "
 "orders. Tell the manager."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid ""
+"There is nothing to make on this receipt: its products were refunded, or it "
+"has only a delivery."
 msgstr ""
 
 #. module: shop_work_order
@@ -2675,6 +2696,30 @@ msgstr ""
 #. odoo-python
 #: code:addons/shop_work_order/models/work_order.py:0
 msgid "This order is not a delivery."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "This receipt already has the work order %s."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "This receipt has no customer. Choose one for the work order."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "This receipt is not on the server yet. Try again in a moment."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "This receipt is not paid yet."
 msgstr ""
 
 #. module: shop_work_order
@@ -2925,6 +2970,7 @@ msgstr ""
 #. module: shop_work_order
 #. odoo-javascript
 #. odoo-python
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
 #: code:addons/shop_work_order/static/src/pos/buttons/wo_buttons.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/payment/payment_patch.js:0
@@ -2945,6 +2991,12 @@ msgstr ""
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_item__work_order_id
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_step__work_order_id
 msgid "Work order"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "Work order %s created."
 msgstr ""
 
 #. module: shop_work_order

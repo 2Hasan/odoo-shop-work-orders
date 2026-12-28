@@ -110,6 +110,8 @@ msgstr "يجب أن ترنّ المحطة مرة واحدة على الأقل."
 
 #. module: shop_work_order
 #. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
 #: code:addons/shop_work_order/static/src/pos/payment/payment_patch.js:0
 msgid "A work order and a delivery need a customer. Choose a customer first."
 msgstr "أمر العمل والتوصيل يحتاجان إلى عميل. اختر العميل أولاً."
@@ -1871,6 +1873,11 @@ msgid "Picture"
 msgstr "صورة"
 
 #. module: shop_work_order
+#: model:ir.model,name:shop_work_order.model_pos_order_line
+msgid "Point of Sale Order Lines"
+msgstr "بنود طلب نقطة البيع"
+
+#. module: shop_work_order
 #: model:ir.model,name:shop_work_order.model_pos_order
 msgid "Point of Sale Orders"
 msgstr "طلبات نقطة البيع"
@@ -2605,9 +2612,21 @@ msgstr "المحل مغلق في ذلك الوقت. هذا أول وقت يفت�
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "The work order %s of this receipt was cancelled. Make a new one?"
+msgstr "أُلغي أمر العمل %s لهذا الإيصال. هل تريد إنشاء أمر جديد؟"
+
+#. module: shop_work_order
+#. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/common.js:0
 msgid "The work order settings cannot be read: this till asks nothing about work orders. Tell the manager."
 msgstr "تعذّرت قراءة إعدادات أوامر العمل: نقطة البيع هذه لا تسأل عن أوامر العمل. أخبر المدير."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "There is nothing to make on this receipt: its products were refunded, or it has only a delivery."
+msgstr "لا يوجد في هذا الإيصال ما يُنفَّذ: أُرجعت منتجاته، أو فيه توصيل فقط."
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -2632,6 +2651,30 @@ msgstr "هذا الطلب منتهٍ أو ملغى بالفعل."
 #: code:addons/shop_work_order/models/work_order.py:0
 msgid "This order is not a delivery."
 msgstr "هذا الطلب ليس توصيلاً."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "This receipt already has the work order %s."
+msgstr "لهذا الإيصال أمر عمل بالفعل: %s."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "This receipt has no customer. Choose one for the work order."
+msgstr "لا يوجد عميل في هذا الإيصال. اختر عميلاً لأمر العمل."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "This receipt is not on the server yet. Try again in a moment."
+msgstr "لم يصل هذا الإيصال إلى الخادم بعد. حاول مرة أخرى بعد قليل."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "This receipt is not paid yet."
+msgstr "لم يُدفع هذا الإيصال بعد."
 
 #. module: shop_work_order
 #. odoo-python
@@ -2879,6 +2922,7 @@ msgstr "تحذير محطة أوامر العمل"
 #. module: shop_work_order
 #. odoo-javascript
 #. odoo-python
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
 #: code:addons/shop_work_order/static/src/pos/buttons/wo_buttons.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/payment/payment_patch.js:0
@@ -2900,6 +2944,12 @@ msgstr "أوامر العمل"
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_step__work_order_id
 msgid "Work order"
 msgstr "أمر عمل"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/buttons/receipt_button.js:0
+msgid "Work order %s created."
+msgstr "تم إنشاء أمر العمل %s."
 
 #. module: shop_work_order
 #: model:ir.model,name:shop_work_order.model_shop_work_item

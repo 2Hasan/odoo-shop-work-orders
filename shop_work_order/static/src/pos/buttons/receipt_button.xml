@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_receipt_button" xml:space="preserve">
+    <t t-name="shop_work_order.ReceiptButton">
+        <button t-if="hasSales" class="btn btn-lg lh-lg w-100 mb-2 wo-receipt-button"
+                t-att-class="props.receipt.wo_name ? 'btn-warning' : 'btn-light'" t-on-click="press">
+            <i class="fa fa-wrench me-1"/> <t t-esc="label"/>
+        </button>
+    </t>
+
+    <!-- A row of its own under Odoo's three buttons, which fill theirs on a small screen. -->
+    <t t-inherit="point_of_sale.TicketScreen" t-inherit-mode="extension">
+        <xpath expr="//div[InvoiceButton]" position="after">
+            <ReceiptButton receipt="_selectedSyncedOrder"/>
+        </xpath>
+    </t>
+</templates>

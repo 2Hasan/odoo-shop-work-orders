@@ -26,3 +26,4 @@ from . import test_arabic_terms
 from . import test_pos_tours
 from . import test_receipt_templates
 from . import test_audit_fixes
+from . import test_old_receipt

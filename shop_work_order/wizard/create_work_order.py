@@ -21,7 +21,9 @@ class ShopWorkCreateWizard(models.TransientModel):
             raise UserError(_("Choose a sales order or an invoice."))
         domain = ([('sale_order_id', '=', self.sale_order_id.id)] if self.sale_order_id
                   else [('invoice_id', '=', self.invoice_id.id)])
-        if self.env['shop.work.order'].search_count(domain):
+        # The till may have made it, from the receipt of this invoice.
+        if self.env['shop.work.order'].search_count(domain) or any(
+                receipt._wo_in_use() for receipt in self.invoice_id.sudo().pos_order_ids):
             raise UserError(_("This sale or invoice already has a work order."))
         order = self.env['shop.work.order'].create({
             'partner_id': source.partner_id.id,
