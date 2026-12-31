@@ -7,7 +7,7 @@ import { usePos } from "@point_of_sale/app/store/pos_hook";
 import { makeAwaitable } from "@point_of_sale/app/store/make_awaitable_dialog";
 import { SelectionPopup } from "@point_of_sale/app/utils/input_popups/selection_popup";
 import { TextInputPopup } from "@point_of_sale/app/utils/input_popups/text_input_popup";
-import { callWo, errorMessage, formatDay, isFinished, oneAtATime, phoneBeside } from "../common";
+import { callWo, errorMessage, formatDay, isFinished, oneAtATime, phoneBeside, urgentOrders } from "../common";
 import { CopyPhone } from "../copy_phone";
 import { askYesNo, showDialog } from "../dialogs/ask";
 import { assignDelivery } from "../dialogs/delivery_popup";
@@ -28,6 +28,8 @@ const ORDER_STAGES = [
 const NEEDS = { key: "needs", label: _t("Needs Action") };
 const FOLLOWUPS = { key: "followups", label: _t("Follow-ups") };
 const FINISHED = { key: "finished", label: _t("Finished Orders") };
+/** Not a stage: the urgent orders of every stage, behind the red bar (the shop's request of 29/12/2026). */
+const URGENT = "urgent";
 
 export class OrdersList extends Component {
     static template = "shop_work_order.OrdersList";
@@ -58,6 +60,15 @@ export class OrdersList extends Component {
 
     ordersIn(stage) {
         return this.shared.summary?.tabs?.[stage] || [];
+    }
+
+    get urgentOrders() {
+        return urgentOrders(this.shared.summary);
+    }
+
+    /** They are the ones on the screen now. */
+    get onlyUrgent() {
+        return this.state.stage === URGENT && !this.state.results;
     }
 
     get stages() {
@@ -122,6 +133,10 @@ export class OrdersList extends Component {
                 { ...FINISHED, entries: found(orders.filter(isFinished)) },
             ].filter((section) => section.entries.length);
         }
+        if (this.state.stage === URGENT) {
+            const entries = this.urgentOrders.map((card) => entry("order", card, true));
+            return entries.length ? [{ key: URGENT, entries }] : [];
+        }
         const byStage = ORDER_STAGES.map((stage) => ({
             ...stage, entries: this.ordersIn(stage.key).map((card) => entry("order", card)),
         }));
@@ -153,7 +168,8 @@ export class OrdersList extends Component {
             const { more } = this.state.results;
             return more ? _t("%s more orders were found. Write more of the name or the number.", more) : "";
         }
-        const hidden = [NEEDS.key, FOLLOWUPS.key].includes(this.state.stage) ? 0 : this.shared.summary?.hidden_orders;
+        const whole = [NEEDS.key, FOLLOWUPS.key, URGENT].includes(this.state.stage);
+        const hidden = whole ? 0 : this.shared.summary?.hidden_orders;
         return hidden ? _t("%s more open orders are not in this list. Use the search.", hidden) : "";
     }
 
@@ -171,6 +187,11 @@ export class OrdersList extends Component {
         this.state.stage = key;
         this.state.query = "";
         this.state.results = null;
+    }
+
+    /** A second tap on the red bar brings the whole list back. */
+    toggleUrgent() {
+        this.selectStage(this.onlyUrgent ? "all" : URGENT);
     }
 
     onSearchInput() {
@@ -255,7 +276,7 @@ export class OrdersList extends Component {
             }
             order.wo_requested = true;
             order.wo_lead_ref = card.id;
-            order.wo_note = card.last_summary;
+            order.wo_note = card.note;
             this.pos.showScreen("ProductScreen");
             this.props.onLeave?.();
         } catch (error) {
@@ -264,7 +285,7 @@ export class OrdersList extends Component {
     }
 
     async sample(card) {
-        const sample = { wo_note: card.last_summary };
+        const sample = { wo_note: card.note };
         const answer = await makeAwaitable(this.dialog, WorkOrderPopup, {
             order: sample,
             title: _t("Sample Work Order"),
@@ -291,9 +312,11 @@ export class OrdersList extends Component {
             return;
         }
         await this.run(async () => {
-            const { time } = await callWo(this.pos, "wo_quick_time", ["tomorrow_10"]);
+            const { time, moved } = await callWo(this.pos, "wo_quick_time", ["tomorrow_10"]);
             const suggestClose = await callWo(this.pos, "wo_card_no_reply", [card.id, time, note.trim()]);
-            this.notification.add(_t("No reply recorded."), { type: "info" });
+            // Nobody chose the time of the next call, and on a Thursday it is not tomorrow.
+            const next = _t("Next follow-up: %s.", formatDay(time));
+            this.notification.add([_t("No reply recorded."), next, moved].filter(Boolean).join(" "), { type: "info" });
             if (suggestClose && (await askYesNo(this.dialog, _t("Follow-up"), _t("Close as “No reply”?")))) {
                 await callWo(this.pos, "wo_card_close_no_reply", [card.id]);
             }

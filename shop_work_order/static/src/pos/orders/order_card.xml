@@ -12,9 +12,15 @@
         </div>
     </t>
 
+    <t t-name="shop_work_order.CustomerDue">
+        <span t-if="total" class="wo-chip wo-chip-late wo-customer-due">Total owed by the customer: <t t-esc="total"/></span>
+        <span t-if="part" class="wo-chip wo-this-order-due">From this order: <t t-esc="part"/></span>
+    </t>
+
     <t t-name="shop_work_order.OrderCard">
-        <div class="card wo-entry wo-order-card" role="button" tabindex="0" t-attf-class="wo-edge-{{ props.card.urgency or 'later' }}"
+        <div class="card wo-entry wo-order-card" role="button" tabindex="0" t-attf-class="wo-edge-{{ props.card.urgency or 'later' }} {{ props.card.pressing ? 'wo-urgent' : '' }}"
              t-att-data-state="props.card.state" t-on-click="props.onOpen" t-on-keydown="onKey">
+            <div t-if="props.card.pressing" class="wo-urgent-band"><i class="fa fa-bolt"/> Urgent</div>
             <div class="wo-entry-top">
                 <div class="wo-entry-title">
                     <span t-if="props.card.partner" dir="auto" t-esc="props.card.partner"/>
@@ -31,11 +37,12 @@
             </div>
             <div class="wo-entry-meta">
                 <span t-if="props.staged and stage" class="wo-chip wo-chip-stage" t-esc="stage"/>
-                <span t-if="props.card.urgent" class="wo-chip wo-chip-soon">Urgent</span>
+                <span t-if="props.card.urgent and !props.card.pressing" class="wo-chip">Urgent</span>
+                <span t-if="props.card.workshop_alert" class="wo-chip wo-chip-call"><i class="fa fa-bell"/> Workshop alerted: <t t-esc="props.card.workshop_alert"/></span>
                 <span t-if="props.card.has_problem" class="wo-chip wo-chip-late">Problem</span>
                 <span t-if="props.card.is_sample" class="wo-chip">Sample</span>
                 <span t-if="props.card.is_delivery" class="wo-chip">Delivery</span>
-                <span t-if="amountDue" class="wo-chip wo-chip-late">Amount due: <t t-esc="amountDue"/></span>
+                <CustomerDue card="props.card"/>
             </div>
             <div class="wo-entry-meta">
                 <span t-if="day"><i class="fa fa-fw fa-clock-o"/> <t t-esc="day"/></span>

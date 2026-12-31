@@ -9,8 +9,10 @@ from psycopg2.errorcodes import SERIALIZATION_FAILURE
 from psycopg2.errors import SerializationFailure
 
 from odoo import fields
-from odoo.tests import HttpCase, tagged
+from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tools import file_open
+
+from .test_pos_tours import PosTourCommon
 
 
 @tagged('post_install', '-at_install')
@@ -124,6 +126,47 @@ class TestStationHttp(HttpCase):
         payload = self.url_open(self._url(self.display.token, '/data')).json()
         self.assertEqual(payload['own_steps'], [])
         self.assertTrue(payload['device']['display_only'])
+
+    def test_every_station_counts_its_urgent_work(self):
+        """The shop's request of 29/12/2026: also on the General Display, as a number like the others. Work that waits
+        for another station is not counted yet, nor what is finished."""
+        urgent, printing_step, co2_step, _gluing_step = self._fixture()
+        urgent.urgent = True
+
+        def counts(device):
+            stations = self.url_open(self._url(device.token, '/data')).json()['stations']
+            return {row['id']: (row['ready_count'], row['urgent_count']) for row in stations}
+
+        expected = {self.printing.id: (2, 1), self.co2.id: (2, 1), self.gluing.id: (0, 0)}
+        for device in (self.printing_device, self.display):
+            self.assertEqual({key: value for key, value in counts(device).items() if key in expected}, expected)
+        (printing_step | co2_step).action_done()
+        self.assertEqual(counts(self.display)[self.printing.id], (1, 0))
+        self.assertEqual(counts(self.display)[self.gluing.id], (1, 1))
+
+    def test_every_screen_knows_what_to_sound(self):
+        """The shop's request of 31/12/2026: every device sounds for every station, as with the beeps (spec 7.8), so the
+        General Display too is told which steps are urgent and which the cashier alerts about. Only by their number."""
+        urgent, printing_step, co2_step, _gluing_step = self._fixture()
+        urgent.urgent = True
+        called_at = datetime(2026, 12, 20, 9, 25)
+        self.order.workshop_alert_at = called_at
+        co2_step.state = 'problem'  # not ready any more, and somebody still has to come
+        urgent.workshop_alert_at = called_at + timedelta(minutes=5)
+
+        def key(step, moment):
+            return '%d-%d' % (step.id, (moment - datetime(1970, 1, 1)).total_seconds())
+
+        for device in (self.gluing_device, self.display):
+            with self.subTest(device=device.name):
+                stations = {row['id']: row for row in self._data(device)['stations']}
+                printing, co2, gluing = (stations[s.id] for s in (self.printing, self.co2, self.gluing))
+                self.assertEqual(printing['urgent_step_ids'], printing_step.ids)
+                self.assertEqual((co2['urgent_step_ids'], gluing['urgent_step_ids']), ([], []))
+                self.assertCountEqual(co2['alert_keys'], [
+                    key(self.co2_step, called_at), key(co2_step, called_at + timedelta(minutes=5))])
+                self.assertEqual([row['alert_count'] for row in (printing, co2, gluing)], [2, 2, 0])
+                self.assertEqual(gluing['alert_keys'], [])  # it waits for the others
 
     def test_display_device_only_ping(self):
         """Criterion 36: any action except ping is refused on a General Display."""
@@ -284,10 +327,9 @@ class TestStationHttp(HttpCase):
             return next(row for row in payload['own_steps'] if row['id'] == step.id)
 
         laser = card(self.co2_device, co2)
-        self.assertEqual((laser['next'], laser['parallel_with'], laser['file_path']), ([], [], 'Z:\\cut.dxf'))
+        self.assertEqual((laser['next'], laser['file_path']), ([], 'Z:\\cut.dxf'))
         printed = card(self.printing_device, printing)
-        self.assertEqual((printed['next'], printed['parallel_with'], printed['file_path']),
-                         ([self.gluing.name], [], 'Z:\\a.pdf'))
+        self.assertEqual((printed['next'], printed['file_path']), ([self.gluing.name], 'Z:\\a.pdf'))
 
     def test_station_shows_the_preview_of_its_step(self):
         """The shop's request of 19/12/2026: a picture of the design beside the path, for this station only."""
@@ -316,6 +358,17 @@ class TestStationHttp(HttpCase):
         self.assertTrue(card(self.co2_device, self.co2_step)['image'])
         self.assertEqual(image(self.co2_device, self.co2_step).status_code, 200)
 
+    def test_the_workshop_is_not_told_the_customer(self):
+        """The shop's request of 31/12/2026: most customers are named by their number, so the name is left out too, and
+        not only on the page: it is not sent."""
+        self.order.partner_id.name = '+973 3900 1122'
+        for device in (self.printing_device, self.gluing_device, self.display):
+            with self.subTest(device=device.name):
+                answer = self.url_open(self._url(device.token, '/data')).text
+                self.assertNotIn('3900 1122', answer)
+                self.assertNotIn('0551234567', answer)
+        self.assertIn(self.order.name, self.url_open(self._url(self.printing_device.token, '/data')).text)
+
     def test_pickup_is_shown_in_shop_time(self):
         self.env.ref('shop_work_order.shop_hours_calendar').tz = 'Asia/Bahrain'  # UTC+3
         card = self._data(self.printing_device)['own_steps'][0]
@@ -329,6 +382,25 @@ class TestStationHttp(HttpCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self.gluing_step.state, 'waiting')
 
+    def test_the_worker_says_what_the_problem_is(self):
+        """The shop's request of 28/12/2026: under "Other" the worker writes it. Kept as written, at most 500
+        letters, without the blanks around it."""
+        for sent, kept in (
+            (' The ink is finished\nonly black is left \n', 'The ink is finished\nonly black is left'),
+            ('x' * 600, 'x' * 500),
+            (' \n ', False),
+            (None, False),
+            ({'not': 'words'}, False),
+        ):
+            with self.subTest(sent=str(sent)[:30]):
+                self.printing_step.action_retry()
+                response = self._post(
+                    self.printing_device.token, 'problem', {'step_id': self.printing_step.id, 'reason': sent})
+                self.assertEqual(response.status_code, 200)
+                self.env.invalidate_all()
+                self.assertEqual((self.printing_step.state, self.printing_step.problem_reason or False),
+                                 ('problem', kept))
+
     def test_malformed_step_id_is_403(self):
         self.assertEqual(self._post(self.printing_device.token, 'done', {'step_id': 'abc'}).status_code, 403)
 
@@ -340,6 +412,220 @@ class TestStationHttp(HttpCase):
             const ok = bar.height >= window.innerHeight - 1 && size >= window.innerHeight / 5;
             console[ok ? 'log' : 'error'](ok ? 'test successful' : 'height ' + bar.height + ', number ' + size);
         """, ready="!!document.querySelector('.wo-station-count')", login=None, timeout=90)
+
+    def test_display_names_the_urgent_work(self):
+        """The shop's request of 29/12/2026: read from across the room as well, and the stations stay on the screen, also
+        when there is urgent work in both rows."""
+        urgent, printing_step, co2_step, _gluing_step = self._fixture()
+        (self.order | urgent).urgent = True
+        (self.order | urgent).workshop_alert_at = fields.Datetime.now()  # the shop's request of 31/12/2026
+        (printing_step | co2_step).action_done()
+        self.browser_js(self._url(self.display.token), """
+            const check = (what, ok) => { if (!ok) { throw new Error('wrong: ' + what); } };
+            for (const [name, words] of [['urgent', 'Urgent: 1'], ['call', 'Alert: 1']]) {
+                const mark = document.querySelector('[data-station="%s"] .wo-station-' + name);
+                check('the words ' + words, mark && mark.textContent === words);
+                check('only where there is some', document.querySelectorAll('.wo-station-' + name).length === 3);
+                check('large', parseFloat(getComputedStyle(mark).fontSize) >= window.innerHeight / 20);
+            }
+            const height = document.querySelector('.wo-stations').getBoundingClientRect().height;
+            check('the stations fit on the screen: ' + height, height <= window.innerHeight + 1);
+            console.log('test successful');
+        """ % self.printing.id, ready="!!document.querySelector('.wo-station-count')", login=None, timeout=90)
+
+    def test_urgent_order_stands_out(self):
+        """The shop's request of 29/12/2026: a small yellow word beside the number was not seen. A red band is across
+        the whole card, on the station's number above it, and beside the job that is still coming."""
+        urgent, _printing_step, _co2_step, _gluing_step = self._fixture()
+        urgent.write({'urgent': True, 'pickup_datetime': datetime(2026, 12, 27, 12, 0)})
+        self.printing_device.station_ids |= self.gluing
+        self.browser_js(self._url(self.printing_device.token), """
+            const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+            const check = (what, ok) => { if (!ok) { throw new Error('wrong: ' + what); } };
+            const [urgent, other] = all('.wo-card');
+            check('the urgent one is first', urgent.querySelector('.wo-number').textContent === '%s');
+            check('the other has no band', all('.wo-urgent-band', other).length === 0);
+            const band = urgent.querySelector('.wo-urgent-band');
+            check('the band says it', band && band.textContent === 'Urgent');
+            const [outer, inner] = [urgent, band].map((node) => node.getBoundingClientRect());
+            check('across the card: ' + inner.width + ' of ' + outer.width, inner.width >= outer.width - 1);
+            check('above everything on the card', inner.top - outer.top <= 1);
+            const style = getComputedStyle(band);
+            check('white on red', style.backgroundColor === 'rgb(213, 0, 0)' && style.color === 'rgb(255, 255, 255)');
+            check('large: ' + style.fontSize, parseFloat(style.fontSize) >= 26);
+            check('two jobs fit on a laptop screen, not ' + outer.height + ' pixels each', outer.height < 290);
+            const tile = (id) => document.querySelector('[data-station="' + id + '"] .wo-station-urgent');
+            check('the number of the station', tile(%d).textContent === 'Urgent: 1');
+            check('no number for work that waits', !tile(%d));
+            const coming = document.querySelector('.wo-coming summary');
+            const inside = coming.querySelector('.wo-urgent-mark');
+            check('said while the list is folded: ' + coming.textContent, inside && inside.textContent === 'Urgent: 1');
+            coming.click();
+            const rows = all('.wo-waiting').map((row) => all('.wo-urgent-mark', row).map((mark) => mark.textContent).join());
+            check('the job that is coming is marked and first: ' + rows, JSON.stringify(rows) === '["Urgent",""]');
+            console.log('test successful');
+        """ % (urgent.name, self.printing.id, self.gluing.id),
+            ready="document.querySelectorAll('.wo-card').length === 2", login=None, timeout=90)
+
+    def test_the_order_of_the_cashiers_alert_stands_out(self):
+        """The shop's request of 31/12/2026: the cashier alerts the workshop about one order. It has a colour of its own,
+        not the red of the urgent ones, and is before them."""
+        urgent, both = self._fixture()[0], self._fixture()[0]
+        (urgent | both).urgent = True
+        both.pickup_datetime = datetime(2026, 12, 27, 12, 0)
+        (self.order | both).action_alert_workshop()
+        self.printing_device.station_ids |= self.gluing
+        self.browser_js(self._url(self.printing_device.token), """
+            const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+            const check = (what, ok) => { if (!ok) { throw new Error('wrong: ' + what); } };
+            const VIOLET = 'rgb(106, 27, 154)';
+            const [both, called, urgent] = all('.wo-card');
+            const names = all('.wo-card .wo-number').map((node) => node.textContent).join();
+            check('the order of the cards: ' + names, names === '%s');
+            for (const card of [both, called]) {
+                const band = card.querySelector('.wo-call-band');
+                check('the band says who and when: ' + (band && band.textContent),
+                      band && /^Alert from the cashier · \\d{1,2}:\\d\\d (AM|PM)$/.test(band.textContent));
+                const style = getComputedStyle(band);
+                check('white on violet', style.backgroundColor === VIOLET && style.color === 'rgb(255, 255, 255)');
+                check('large: ' + style.fontSize, parseFloat(style.fontSize) >= 26);
+                check('a frame of the same colour', getComputedStyle(card).boxShadow.includes(VIOLET));
+                const bands = all('.wo-call-band, .wo-urgent-band', card).map((node) => node.getBoundingClientRect());
+                const box = card.getBoundingClientRect();
+                const width = bands.reduce((total, band) => total + band.width, 0);
+                check('across the card: ' + width + ' of ' + box.width, width >= box.width - 1);
+                check('above everything on the card, in one line', bands.every((band) => band.top - box.top <= 1));
+                check('two jobs fit on a laptop screen, not ' + box.height + ' pixels each', box.height < 290);
+            }
+            check('red too, for the urgent one', all('.wo-urgent-band', both).length === 1
+                && getComputedStyle(both).boxShadow.includes('rgb(213, 0, 0)'));
+            check('nothing violet on the others', !urgent.querySelector('.wo-call-band'));
+            const tile = (id) => document.querySelector('[data-station="' + id + '"] .wo-station-call');
+            check('the number of the station', tile(%d).textContent === 'Alert: 2');
+            check('no number for work that waits', !tile(%d));
+            const coming = document.querySelector('.wo-coming summary');
+            check('said while the list is folded', coming.querySelector('.wo-call-mark').textContent === 'Alert: 2');
+            coming.click();
+            const rows = all('.wo-waiting').map((row) => all('.wo-call-mark, .wo-urgent-mark', row).map((mark) => mark.textContent).join());
+            check('the jobs that are coming: ' + rows, JSON.stringify(rows) === '["Alert,Urgent","Alert","Urgent"]');
+            console.log('test successful');
+        """ % (','.join((both | self.order | urgent).mapped('name')), self.printing.id, self.gluing.id),
+            ready="document.querySelectorAll('.wo-card').length === 3", login=None, timeout=90)
+
+    def test_sounds_in_a_browser(self):
+        """The shop's request of 31/12/2026: urgent work has an alarm and the cashier's alert a sound of its own. They come
+        at once, also when the station has just beeped; then its beeps say which station it is. Other new work only beeps."""
+        cashier = new_test_user(self.env, 'sounds_cashier', groups='point_of_sale.group_pos_user')
+        self.env['ir.config_parameter'].sudo().set_param('shop_work_order.beep_interval_seconds', '60')
+        self.gluing.beep_count = 2
+        urgent, printing_step, co2_step, _gluing_step = self._fixture()
+        urgent.urgent = True
+        self.printing_device.station_ids |= self.co2 | self.gluing
+        self.browser_js(self._url(self.printing_device.token), """
+            const until = (what, find, limit = 20000) => new Promise((resolve, reject) => {
+                const end = performance.now() + limit;
+                (function poll() {
+                    const found = find();
+                    if (found) { resolve(found); }
+                    else if (performance.now() > end) { reject(new Error('never happened: ' + what)); }
+                    else { setTimeout(poll, 50); }
+                })();
+            });
+            const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            // A loudspeaker that writes down what it plays: the pitches of each tone, its start and its end.
+            const tones = [];
+            const seconds = () => performance.now() / 1000;
+            const param = (values) => ({
+                set value(value) { values.push(value); },
+                setValueAtTime(value) { values.push(value); },
+                linearRampToValueAtTime(value) { values.push(value); },
+            });
+            window.AudioContext = class {
+                constructor() { this.state = 'suspended'; }
+                get currentTime() { return seconds(); }
+                resume() { this.state = 'running'; return Promise.resolve(); }
+                createGain() { return { gain: param([]), connect() {} }; }
+                createOscillator() {
+                    const tone = { pitches: [], start: 0, end: 0 };
+                    return {
+                        frequency: param(tone.pitches),
+                        connect() {},
+                        start(at = seconds()) { tone.start = at; tones.push(tone); },
+                        stop(at) { tone.end = at; },
+                    };
+                }
+            };
+            // The alarm rises and falls, a beep is one short tone of 880 Hz, and the rest is the cashier's sound.
+            const kind = ({ pitches }) => Math.max(...pitches) - Math.min(...pitches) > 300 ? 'alarm'
+                : pitches[0] === 880 ? 'beep' : 'call';
+            const heard = () => {
+                const kinds = tones.map(kind);
+                return kinds.filter((name, i) => name === 'beep' || name !== kinds[i - 1]).join(' ');
+            };
+            const hear = async (what, expected) => {
+                await until(what + ': ' + expected, () => heard().length >= expected.length).catch((error) => {
+                    throw new Error(error.message + ', heard: ' + heard());
+                });
+                await pause(1500);  // nothing comes after it
+                if (heard() !== expected) { throw new Error(what + ', heard: ' + heard()); }
+                const length = (name) => tones.filter((tone) => kind(tone) === name)
+                    .reduce((total, tone) => total + tone.end - tone.start, 0);
+                if (expected.includes('alarm') && length('alarm') < 1.5) { throw new Error('the alarm is short: ' + length('alarm')); }
+                const late = tones.find((tone, i) => i && tone.start < tones[i - 1].end - 0.002);
+                if (late) { throw new Error(what + ', two sounds at the same time: ' + JSON.stringify(tones)); }
+                tones.length = 0;
+            };
+            const finish = async (...steps) => {
+                for (const step of steps) {
+                    await pause(600);  // a second tap at once is one tap
+                    document.querySelector('[data-step="' + step + '"] .wo-done').click();
+                    await until('step ' + step + ' is finished', () => !document.querySelector('[data-step="' + step + '"]'));
+                }
+            };
+            const till = async (...args) => {
+                const answer = await fetch('/web/dataset/call_kw/shop.work.pos/wo_pos_action', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: {
+                        model: 'shop.work.pos', method: 'wo_pos_action', args, kwargs: {} } }),
+                }).then((response) => response.json());
+                if (answer.error) { throw new Error(JSON.stringify(answer.error)); }
+            };
+            const [normal, printed, cut, urgentPrinted, urgentCut] = %s;
+            (async () => {
+                document.querySelector('#wo-start-btn').click();
+                await until('the sound is on', () => document.querySelector('#wo-banner-sound').hidden);
+                await finish(printed, cut);
+                await hear('new work for gluing', 'beep beep');
+                await finish(urgentPrinted, urgentCut);
+                await hear('urgent work for gluing', 'alarm beep beep');
+                await till(normal, 'alert_workshop');
+                await hear('the cashier alerts about the first one', 'call beep beep');
+                await till(normal, 'alert_workshop');
+                await till(normal, 'set_urgent', { urgent: true });
+                await hear('alerted again, and marked urgent', 'alarm call beep beep');
+                console.log('test successful');
+            })().catch((error) => console.error(error.message));
+        """ % json.dumps([self.order.id, self.printing_step.id, self.co2_step.id, printing_step.id, co2_step.id]),
+            ready="document.querySelectorAll('.wo-card').length === 4", login=cashier.login, timeout=150)
+
+    def test_the_card_has_only_what_the_work_needs(self):
+        """The shop's request of 31/12/2026. The version is on the card when there is an older paper of the same order: the
+        worker compares the two."""
+        self._fixture()
+        self.order.action_return_to_design()
+        self.order.action_send_to_workshop()
+        self.browser_js(self._url(self.printing_device.token), """
+            const check = (what, ok) => { if (!ok) { throw new Error('wrong: ' + what); } };
+            const versions = [...document.querySelectorAll('.wo-card')].map((card) => {
+                const version = card.querySelector('.wo-version');
+                return card.querySelector('.wo-number').textContent + (version ? ' ' + version.textContent : '');
+            });
+            check('the versions: ' + versions, versions.includes('%s Ticket version 2')
+                && versions.filter((version) => version.includes('version')).length === 1);
+            check('no other station of the same moment', !document.body.innerText.includes('In parallel with'));
+            check('where it goes next', document.querySelector('.wo-details').textContent.includes('Next: '));
+            console.log('test successful');
+        """ % self.order.name, ready="document.querySelectorAll('.wo-card').length === 2", login=None, timeout=90)
 
     def test_a_double_tap_is_one_tap(self):
         """The check of 24/12/2026: the second tap on Undo showed an error, though the first had worked."""
@@ -444,10 +730,9 @@ class TestStationHttp(HttpCase):
         """, ready="!!document.querySelector('.wo-card')", login=None, timeout=90)
 
     def test_arabic_page_in_a_browser(self):
-        """Criteria 20, 22, 45 and 46: Done, Undo, an open menu across a refresh, Arabic text, Latin digits.
-        A customer named by a phone number reads from left to right."""
-        self.order.partner_id.name = '+973 3900 1122'
+        """Criteria 20, 22, 45 and 46: Done, Undo, an open menu across a refresh, Arabic text, Latin digits."""
         self.order.note = 'Blue vinyl'
+        self.order.action_alert_workshop()
         self.env.ref('base.module_shop_work_order')._update_translations(['ar_001'])
         self.printing_device.lang = 'ar_001'
         self.browser_js(self._url(self.printing_device.token), """
@@ -467,14 +752,8 @@ class TestStationHttp(HttpCase):
                 check('direction', document.documentElement.dir === 'rtl');
                 check('station name', one('.wo-station-name').textContent === 'الطباعة');
                 check('Latin digits', !/[٠-٩]/.test(document.body.innerText));
-                const number = document.createTreeWalker(one('.wo-customer'), NodeFilter.SHOW_TEXT).nextNode();
-                const leftOf = (offset) => {
-                    const range = document.createRange();
-                    range.setStart(number, offset);
-                    range.setEnd(number, offset + 1);
-                    return range.getBoundingClientRect().left;
-                };
-                check('the number reads left to right', leftOf(0) < leftOf('+973 3900 1122'.length - 1));
+                const band = one('.wo-call-band').textContent;
+                check('the alert of the cashier: ' + band, /^تنبيه من الكاشير · \\d{1,2}:\\d\\d [صم]$/.test(band));
                 check('the note has a label', one('.wo-note').textContent === 'ملاحظة: Blue vinyl');
                 check('the time left is in words', /(خلال|قبل) /.test(one('.wo-pickup').textContent));
                 const height = one('.wo-card').getBoundingClientRect().height;
@@ -488,4 +767,100 @@ class TestStationHttp(HttpCase):
                 check('menu still open', one('.wo-problem-menu').open);
                 console.log('test successful');
             })().catch((error) => console.error(error.message));
+        """, ready="!!document.querySelector('.wo-card')", login=None, timeout=90)
+
+    def test_other_problem_in_a_browser(self):
+        """The shop's request of 28/12/2026: "Other" opens a place to write what the problem is. What is typed stays
+        while the cards are drawn again, and when it could not be sent. Without a word it is "Other", as before."""
+        self._fixture()
+        self.browser_js(self._url(self.printing_device.token), """
+            const until = (what, find) => new Promise((resolve, reject) => {
+                const end = Date.now() + 15000;
+                (function poll() {
+                    const found = find();
+                    if (found) { resolve(found); }
+                    else if (Date.now() > end) { reject(new Error('never happened: ' + what)); }
+                    else { setTimeout(poll, 50); }
+                })();
+            });
+            const all = (selector) => [...document.querySelectorAll(selector)];
+            const one = (selector) => document.querySelector(selector);
+            const check = (what, ok) => { if (!ok) { throw new Error('wrong: ' + what); } };
+            const press = (key) => document.activeElement.dispatchEvent(
+                new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            const button = (label) => all('#wo-ask button').find((node) => node.textContent === label);
+            const open = async () => {
+                const menu = one('.wo-problem-menu');
+                if (!menu.open) { menu.querySelector('summary').click(); }
+                all('.wo-reason').find((node) => node.textContent === 'Other').click();
+                return until('a place to write', () => one('#wo-ask textarea'));
+            };
+            (async () => {
+                one('#wo-start-btn').click();
+                let field = await open();
+                check('the cursor is in it', document.activeElement === field);
+                const number = one('.wo-card .wo-number').textContent;
+                check('it names the job', one('#wo-ask').textContent.includes(number + ' · Sticker'));
+                check('nothing is sent yet', all('.wo-problem').length === 0);
+                check('as long as the server keeps', field.maxLength === 500);
+                field.value = 'The ink is finished';
+                const card = one('.wo-card');
+                await until('the page refreshed', () => one('.wo-card') && one('.wo-card') !== card);
+                check('what is typed stays', one('#wo-ask textarea').value === 'The ink is finished');
+                check('and the cursor too', document.activeElement === field);
+                press('Escape');
+                check('closed with Escape', !one('#wo-ask'));
+                field = await open();
+                button('Cancel').click();
+                check('closed with Cancel, nothing sent', !one('#wo-ask') && !one('.wo-problem'));
+                // The connection drops: the words stay, with the message, and are sent again.
+                field = await open();
+                field.value = ' The ink is finished\\nonly black ';
+                const send = window.fetch;
+                window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+                button('Send').click();
+                await until('the message', () => one('#wo-ask').textContent.includes('Connection lost'));
+                check('the words are still there', field.value.includes('only black'));
+                window.fetch = send;
+                field.focus();
+                press('Enter');
+                press('Enter');  // twice is once
+                const problem = await until('the card says it', () => one('.wo-problem'));
+                check('in its own lines', problem.innerText === 'The ink is finished\\nonly black');
+                check('closed after it was sent', !one('#wo-ask'));
+                // The next job, without a word.
+                await open();
+                button('Send').click();
+                await until('the second problem', () => all('.wo-problem').length === 2);
+                check('it says Other', all('.wo-problem').some((node) => node.textContent === 'Other'));
+                console.log('test successful');
+            })().catch((error) => console.error(error.message));
+        """, ready="document.querySelectorAll('.wo-card').length === 2", login=None, timeout=90)
+
+
+@tagged('post_install', '-at_install')
+class TestStationSoldItem(PosTourCommon):
+    """The station page of a product sold at the till."""
+
+    def test_the_customer_note_in_a_browser(self):
+        """The shop's request of 28/12/2026: the size and the colour are on the card, each line in its place."""
+        printing = self.env.ref('shop_work_order.station_printing')
+        device = self.env['shop.work.device'].create({'name': 'Printing laptop', 'station_ids': [(6, 0, printing.ids)]})
+        sale = self.env['pos.order'].create({
+            'session_id': self.main_pos_config.current_session_id.id, 'partner_id': self.customer.id,
+            'amount_tax': 0, 'amount_total': 10, 'amount_paid': 0, 'amount_return': 0,
+            'lines': [(0, 0, {'product_id': self.plain.id, 'qty': 1, 'price_unit': 10, 'price_subtotal': 10,
+                              'price_subtotal_incl': 10, 'customer_note': '50 x 30 cm\nwhite, 3 mm'})],
+        })
+        order = self._open_order()
+        order.write({'note': 'Call before\nyou print', 'file_path': 'Z:\\jobs\\card.pdf'})
+        item = self.env['shop.work.item'].create({
+            'work_order_id': order.id, 'name': 'Plain Card', 'qty': 1, 'pos_line_ids': [(6, 0, sale.lines.ids)]})
+        self.env['shop.work.step'].create({'item_id': item.id, 'station_id': printing.id})
+        order.action_send_to_workshop()
+        self.browser_js('/work/station/' + device.token, """
+            const notes = [...document.querySelectorAll('.wo-note')].map((node) => node.innerText.trim());
+            const expected = ['Customer Note: 50 x 30 cm\\nwhite, 3 mm', 'Note: Call before\\nyou print'];
+            if (JSON.stringify(notes) === JSON.stringify(expected)) { console.log('test successful'); }
+            else { console.error('notes: ' + JSON.stringify(notes)); }
         """, ready="!!document.querySelector('.wo-card')", login=None, timeout=90)

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="shop_work_order_customer_note" xml:space="preserve">
+    <!-- What the cashier wrote with Odoo's Customer Note button, under its product: on the screens of an order and
+         on the ticket (the shop's request of 28/12/2026). -->
+    <t t-name="shop_work_order.CustomerNote">
+        <div class="wo-customer-note"><span class="wo-note-label">Customer Note:</span> <span class="wo-lines" dir="auto" t-esc="words"/></div>
+    </t>
+</templates>

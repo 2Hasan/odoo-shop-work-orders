@@ -4,6 +4,8 @@ $wo-soon: #ffd166;
 $wo-today: #1f6fb2;
 $wo-done: #1e7e34;
 $wo-quiet: #e9ecef;
+$wo-urgent: #d50000; // brighter than "late", and only for urgent orders
+$wo-call: #6a1b9a; // the cashier's alert to the workshop, as on the page of the workshop
 $wo-text: #1d1d1b;
 
 // ----- top bar and buttons --------------------------------------------------
@@ -30,6 +32,7 @@ $wo-text: #1d1d1b;
 
 .wo-order-buttons {
     display: flex;
+    flex-wrap: wrap; // with a long day in English the second button stood out of the column on a laptop
     gap: 0.5rem;
     padding-top: 0.5rem;
 
@@ -168,6 +171,162 @@ $wo-text: #1d1d1b;
 .wo-edge-today { border-inline-start: 6px solid $wo-today; }
 .wo-edge-later { border-inline-start: 6px solid #adb5bd; }
 
+// An urgent order (the shop's request of 29/12/2026): a red band across the top of the whole card, as large as the
+// customer's name, and red all around it. How much time is left is on its chip, in the colour of the time.
+.wo-urgent-band {
+    margin: -0.625rem -0.75rem 0.25rem;
+    padding: 0.25rem 0.75rem;
+    background: $wo-urgent;
+    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.3;
+
+    .fa {
+        margin-inline-end: 0.25rem;
+    }
+}
+
+// Where the cashier marks the order: red only once it is on. The button of the sale turns red with it.
+.wo-urgent-check {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.25rem 1rem;
+    border: 2px solid #adb5bd;
+    border-radius: 0.375rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    .form-check-input {
+        margin: 0;
+    }
+
+    &:not(.wo-urgent-on) .fa {
+        color: $wo-urgent;
+    }
+
+    &.wo-urgent-on .form-check-input {
+        border-color: #fff;
+        background-color: transparent; // Odoo's own green does not go with the red
+    }
+}
+
+.wo-urgent-on,
+.wo-urgent-on:hover,
+.wo-urgent-on:active,
+.wo-urgent-on:focus-visible {
+    border-color: $wo-urgent;
+    background: $wo-urgent;
+    color: #fff;
+}
+
+// The cashier alerts the workshop about an order (the shop's request of 31/12/2026). Once it is done, the words say so
+// and the button steps back.
+.wo-alert-workshop,
+.wo-alert-workshop:hover,
+.wo-alert-workshop:active,
+.wo-alert-workshop:focus-visible {
+    border: 2px solid $wo-call;
+    background: $wo-call;
+    color: #fff;
+    font-weight: 700;
+
+    &.wo-alerted {
+        background: #fff;
+        color: $wo-call;
+    }
+}
+
+.wo-workshop-alert {
+    color: $wo-call;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+// On the Orders button, while the list is not on the screen.
+.wo-urgent-badge {
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.375rem;
+    background: $wo-urgent;
+    color: #fff;
+    font-weight: 800;
+    line-height: 1.4;
+}
+
+.wo-order-card.wo-urgent {
+    overflow: hidden; // the band follows the round corners
+    border-color: $wo-urgent;
+    box-shadow: 0 0 0 2px $wo-urgent;
+}
+
+// Above the list and always in sight: the cards themselves can be far down.
+.wo-urgent-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.25rem 0.75rem;
+    border: 3px solid $wo-urgent;
+    background: $wo-urgent;
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 800;
+
+    &:hover,
+    &:active,
+    &:focus-visible {
+        border-color: $wo-urgent;
+        background: darken($wo-urgent, 6%);
+        color: #fff;
+    }
+
+    .wo-urgent-count {
+        min-width: 2.25rem;
+        margin-inline-start: auto;
+        padding: 0 0.5rem;
+        border-radius: 999px;
+        background: #fff;
+        color: $wo-urgent;
+    }
+
+    // They are the ones on the screen now.
+    &[aria-pressed="true"] {
+        background: #fff;
+        color: $wo-urgent;
+
+        .wo-urgent-count {
+            background: $wo-urgent;
+            color: #fff;
+        }
+    }
+}
+
+.wo-dialog-urgent .modal-header {
+    background: $wo-urgent;
+
+    .modal-title,
+    .btn:not(.btn-close) {
+        color: #fff;
+    }
+
+    .modal-title::before {
+        content: "\f0e7"; // the bolt of the cards
+        margin-inline-end: 0.5rem;
+        font-family: FontAwesome;
+        font-weight: 400;
+    }
+
+    .btn-close {
+        filter: invert(1) grayscale(100%) brightness(200%);
+        opacity: 1;
+    }
+}
+
 .wo-entry-top {
     display: flex;
     align-items: flex-start;
@@ -185,6 +344,29 @@ $wo-text: #1d1d1b;
 .wo-words {
     font-weight: 600;
     overflow-wrap: anywhere;
+}
+
+// Written in several lines, such as a size and a colour: each stays in its line, beside the label or, when it is
+// too long, under it.
+.wo-lines {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+// The Customer Note under its product, in soft yellow as in the cart. On paper it is only text.
+.wo-dialog .wo-customer-note {
+    margin: 0.25rem 0;
+    padding: 0.25rem 0.625rem;
+    border-radius: 0.375rem;
+    background: #fff3cd;
+    font-size: 1.05rem;
+
+    .wo-note-label {
+        color: #5c4a00;
+    }
 }
 
 .wo-alert-line {
@@ -229,6 +411,7 @@ $wo-text: #1d1d1b;
 .wo-chip-soon { background: $wo-soon; color: $wo-text; }
 .wo-chip-today { background: $wo-today; color: #fff; }
 .wo-chip-stage { background: #343a40; color: #fff; }
+.wo-chip-call { background: $wo-call; color: #fff; }
 
 .wo-device-alert {
     margin-bottom: 0.5rem;
@@ -287,6 +470,18 @@ $wo-text: #1d1d1b;
         font-size: 1.35rem;
         font-weight: 700;
     }
+}
+
+// The note grows with its text, up to a part of the screen.
+.wo-dialog #wo_note_text {
+    field-sizing: content;
+    min-height: 6rem;
+    max-height: 40vh;
+}
+
+.wo-followup-words .wo-lines {
+    max-height: 30vh;
+    overflow-y: auto;
 }
 
 .wo-chosen-time {
@@ -357,9 +552,32 @@ $wo-station-colors: #6c757d, #c0392b, #b35900, #8a6d00, #1f6fb2, #7d3c98, #a0403
     text-align: center;
 }
 
+// Everything the customer owes the shop, after the amounts of this sale and apart from them: it is not the total to pay.
+.wo-receipt-due {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 0.75em;
+    margin: 0.75em 0;
+    padding: 0.35em 0;
+    border-block: 2px solid #000;
+    color: #000;
+    font-size: 1.15em;
+    font-weight: 700;
+    text-align: start;
+
+    b {
+        margin-inline-start: auto;
+        font-size: 1.2em;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+}
+
 .wo-pickup-box {
     margin: 0.5em 0;
-    padding: 0.35em 0.5em;
+    padding: 0.35em 0.5em 0.65em; // room for the tail of the Arabic "م" (PM), which ran into the frame
     border: 3px solid #000;
     color: #000;
     text-align: center;
@@ -385,11 +603,48 @@ $wo-station-colors: #6c757d, #c0392b, #b35900, #8a6d00, #1f6fb2, #7d3c98, #a0403
     font-size: 1.15em;
 }
 
+// Every line of the ticket is in the middle (the shop's request of 29/12/2026). A long path goes on in the next line:
+// its end was cut off.
+.wo-ticket {
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    // A note often has several lines: they are under its title, not beside it.
+    .wo-lines {
+        display: block;
+    }
+}
+
 .wo-ticket-mark {
     margin-top: 4px;
     font-size: 22px;
     font-weight: 800;
-    text-align: center;
+}
+
+// White on black across the paper, above the number: the one thing on a ticket that is seen from afar.
+.wo-ticket-urgent {
+    margin-bottom: 6px;
+    padding: 4px;
+    background: #000;
+    color: #fff;
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.2;
+    -webkit-print-color-adjust: exact; // also when the browser is set to print no backgrounds
+    print-color-adjust: exact;
+}
+
+// When the browser prints, Odoo makes everything on a receipt black on nothing (receipt_screen.scss): the band was
+// gone, and white letters would be gone with it. One class more than Odoo's rule, so this one wins.
+.render-container .pos-receipt .wo-ticket-urgent {
+    background-color: #000 !important;
+    color: #fff !important;
+}
+
+// Odoo's own bold is too thin to be seen on paper, and an item can have a note of many lines.
+.wo-ticket-item {
+    margin-top: 8px;
+    font-weight: 800;
 }
 
 // The shop's request of 21/12/2026: the printer cut right under the last line. About 2 cm more paper at the end
@@ -400,6 +655,27 @@ $wo-station-colors: #6c757d, #c0392b, #b35900, #8a6d00, #1f6fb2, #7d3c98, #a0403
     font-size: 10px;
     line-height: 1;
     text-align: center;
+}
+
+// In the middle of the paper (the shop's request of 29/12/2026). When the browser prints, Odoo puts a receipt 10px from
+// one side of the page, inside blank paper that Chrome adds to its own margins: on the shop's roll everything was out
+// of the middle, and the far end, with the price, was cut off. Not on a wide page such as A4: a printer with a roll whose
+// driver is set to A4 would print beside the paper.
+@media print and (max-width: 120mm) {
+    @page {
+        margin: 0;
+        padding: 0;
+    }
+
+    .o-main-components-container,
+    .render-container {
+        right: 0;
+        left: 0;
+    }
+
+    .render-container .pos-receipt {
+        max-width: 100%;
+    }
 }
 
 // A refusal stays in sight when the dialog is scrolled down to the button that caused it.

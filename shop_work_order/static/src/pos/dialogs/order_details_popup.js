@@ -12,7 +12,7 @@ import {
     isFutureLocal, nextArrow, oneAtATime, PICKUP_TIMES, stateLabel, utcToInput,
 } from "../common";
 import { CopyPhone } from "../copy_phone";
-import { ItemSteps } from "../orders/order_card";
+import { CustomerDue, ItemSteps } from "../orders/order_card";
 import { WorkTicket } from "../ticket/work_ticket";
 import { askYesNo } from "./ask";
 import { WoTimeField } from "./time_field";
@@ -105,7 +105,7 @@ const stepTarget = (step) => `step:${step.key}`;
 
 export class OrderDetailsPopup extends Component {
     static template = "shop_work_order.OrderDetailsPopup";
-    static components = { CopyPhone, Dialog, ItemSteps, WoTimeField };
+    static components = { CopyPhone, CustomerDue, Dialog, ItemSteps, WoTimeField };
     static props = {
         workOrderId: Number,
         close: Function,
@@ -182,6 +182,7 @@ export class OrderDetailsPopup extends Component {
                 id: item.id,
                 name: item.name,
                 qty: item.qty,
+                customer_note: item.customer_note,
                 product_id: item.product_id,
                 locked: item.locked,
                 routes,
@@ -197,6 +198,7 @@ export class OrderDetailsPopup extends Component {
             id: false,
             name: "",
             qty: 1,
+            customer_note: false,
             product_id: false,
             locked: false, // sold on the receipt: the name and quantity stay as sold
             routes: [newRoute()],
@@ -213,8 +215,13 @@ export class OrderDetailsPopup extends Component {
         return this.state.detail.card;
     }
 
+    /** The order and its customer, for a question about it. */
+    get orderText() {
+        return [this.card.name, this.card.partner || _t("No customer")].join(" · ");
+    }
+
     get titleText() {
-        return `${this.card.name} · ${this.card.partner || _t("No customer")}`;
+        return this.card.pressing ? [_t("Urgent"), this.orderText].join(" · ") : this.orderText;
     }
 
     get stateLabel() {
@@ -274,7 +281,7 @@ export class OrderDetailsPopup extends Component {
     /** The order leaves the shop. One tap on the wrong order closed it, so the question names the order and the
      *  customer (the check of 24/12/2026). */
     async handOver(action, question) {
-        if (await askYesNo(this.dialog, this.titleText, question)) {
+        if (await askYesNo(this.dialog, this.orderText, question)) {
             await this.act(action);
         }
     }
@@ -314,6 +321,10 @@ export class OrderDetailsPopup extends Component {
         if (await this.act(this.state.timeAction, payload)) {
             this.state.timeAction = null;
         }
+    }
+
+    get alertedText() {
+        return _t("The workshop was alerted at %s.", this.card.workshop_alert);
     }
 
     /** What the customer pays before the order leaves the shop (the shop's request of 19/12/2026). */

@@ -21,9 +21,29 @@ export class ItemSteps extends Component {
     }
 }
 
+/** Everything the customer owes the shop (the shop's request of 31/12/2026), and the part of it that is for this order,
+ *  when that is another amount. */
+export class CustomerDue extends Component {
+    static template = "shop_work_order.CustomerDue";
+    static props = { card: Object };
+
+    get total() {
+        return this.format(this.props.card.customer_due);
+    }
+
+    get part() {
+        const { customer_due, amount_due } = this.props.card;
+        return amount_due === customer_due ? "" : this.format(amount_due);
+    }
+
+    format(amount) {
+        return amount ? this.env.utils.formatCurrency(amount) : "";
+    }
+}
+
 export class OrderCard extends Component {
     static template = "shop_work_order.OrderCard";
-    static components = { CopyPhone, ItemSteps };
+    static components = { CopyPhone, CustomerDue, ItemSteps };
     static props = {
         card: Object,
         /** What the employee must do now: [{text, important}]. */
@@ -43,10 +63,6 @@ export class OrderCard extends Component {
 
     get phone() {
         return phoneBeside(this.props.card.partner, this.props.card.phone);
-    }
-
-    get amountDue() {
-        return this.props.card.amount_due ? this.env.utils.formatCurrency(this.props.card.amount_due) : "";
     }
 
     get day() {

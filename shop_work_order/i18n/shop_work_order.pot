@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 18.0+e-20260201\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 22:13+0000\n"
-"PO-Revision-Date: 2026-12-27 22:13+0000\n"
+"POT-Creation-Date: 2026-12-30 23:21+0000\n"
+"PO-Revision-Date: 2026-12-30 23:21+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -202,6 +202,12 @@ msgid "Add route"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.xml:0
+msgid "Add to the note"
+msgstr ""
+
+#. module: shop_work_order
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
 msgid "Agree on delivery time with the customer"
@@ -215,21 +221,33 @@ msgid "Agreed delivery time"
 msgstr ""
 
 #. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
-msgid "All"
-msgstr ""
-
-#. module: shop_work_order
-#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__amount_due
-msgid "Amount due"
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "Alert"
 msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
-#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
-msgid "Amount due:"
+msgid "Alert Again"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+msgid "Alert Workshop"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "Alert from the cashier"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "All"
 msgstr ""
 
 #. module: shop_work_order
@@ -366,6 +384,8 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_create_wizard_form
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
@@ -679,6 +699,19 @@ msgid "Customer Approved"
 msgstr ""
 
 #. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_item__customer_note
+msgid "Customer Note"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+#: code:addons/shop_work_order/static/src/pos/customer_note.xml:0
+msgid "Customer Note:"
+msgstr ""
+
+#. module: shop_work_order
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
 msgid "Customer approved — send to the workshop"
@@ -772,6 +805,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
 msgid "Delivery late"
+msgstr ""
+
+#. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__delivery_note
+msgid "Delivery note"
 msgstr ""
 
 #. module: shop_work_order
@@ -1058,6 +1096,17 @@ msgid "For"
 msgstr ""
 
 #. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__amount_due
+msgid "From this order"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
+msgid "From this order:"
+msgstr ""
+
+#. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_device__display_only
 msgid "General Display"
 msgstr ""
@@ -1186,12 +1235,6 @@ msgstr ""
 #: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
 #: model:ir.model.fields.selection,name:shop_work_order.selection__shop_work_order__state__workshop
 msgid "In Workshop"
-msgstr ""
-
-#. module: shop_work_order
-#. odoo-python
-#: code:addons/shop_work_order/controllers/station.py:0
-msgid "In parallel with"
 msgstr ""
 
 #. module: shop_work_order
@@ -1493,6 +1536,12 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "Next follow-up: %s."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/ask.js:0
 msgid "No"
 msgstr ""
@@ -1507,6 +1556,7 @@ msgstr ""
 #. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
 msgid "No customer"
 msgstr ""
@@ -2064,6 +2114,12 @@ msgid "Reminder product sold without a work order"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+msgid "Remove Alert"
+msgstr ""
+
+#. module: shop_work_order
 #: model:ir.ui.menu,name:shop_work_order.menu_shop_work_reports
 msgid "Reports"
 msgstr ""
@@ -2255,6 +2311,12 @@ msgid "Select which order this delivery is for"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "Send"
+msgstr ""
+
+#. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
@@ -2399,6 +2461,8 @@ msgid "Shop Work Orders: safety net"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/shop_hours.py:0
 #: model:ir.model.fields,field_description:shop_work_order.field_res_config_settings__wo_shop_calendar_id
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Shop hours"
@@ -2647,8 +2711,20 @@ msgid "The pickup time must be in the future."
 msgstr ""
 
 #. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/time_field.xml:0
+#. odoo-python
+#: code:addons/shop_work_order/models/shop_hours.py:0
+msgid "The shop is closed on %s."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "The shop is closed on %s. This is the next time it opens."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
 msgid "The shop is closed then. This is the next time it opens."
 msgstr ""
 
@@ -2668,6 +2744,18 @@ msgstr ""
 
 #. module: shop_work_order
 #. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "The workshop can be alerted only about an order that it has."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "The workshop was alerted at %s."
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
 #: code:addons/shop_work_order/models/pos_service.py:0
 msgid ""
 "There is nothing to make on this receipt: its products were refunded, or it "
@@ -2678,6 +2766,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/payment/payment_patch.js:0
 msgid "This customer has an open follow-up. Close it as won?"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.xml:0
+msgid "This customer has an open follow-up:"
 msgstr ""
 
 #. module: shop_work_order
@@ -2747,8 +2841,8 @@ msgid "This step is not ready yet."
 msgstr ""
 
 #. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/time_field.xml:0
+#. odoo-python
+#: code:addons/shop_work_order/models/shop_hours.py:0
 msgid "This time is outside shop hours."
 msgstr ""
 
@@ -2809,6 +2903,20 @@ msgid "Tomorrow 10 AM"
 msgstr ""
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/receipt/receipt_patch.xml:0
+#: model:ir.model.fields,field_description:shop_work_order.field_pos_order__wo_customer_due
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__customer_due
+msgid "Total owed by the customer"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
+msgid "Total owed by the customer:"
+msgstr ""
+
+#. module: shop_work_order
 #: model:ir.model.fields,help:shop_work_order.field_shop_work_order__activity_exception_decoration
 msgid "Type of the exception activity on record."
 msgstr ""
@@ -2857,14 +2965,28 @@ msgstr ""
 #. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/controllers/station.py:0
+#: code:addons/shop_work_order/models/work_order.py:0
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.xml:0
 #: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_create_wizard__urgent
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__urgent
-#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_kanban
+#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_search
 msgid "Urgent"
+msgstr ""
+
+#. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__urgent_label
+msgid "Urgent label"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/navbar/orders_button.xml:0
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.xml:0
+msgid "Urgent orders"
 msgstr ""
 
 #. module: shop_work_order
@@ -2937,6 +3059,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
 msgid "What happened? (optional)"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "What is the problem?"
 msgstr ""
 
 #. module: shop_work_order
@@ -3064,6 +3192,17 @@ msgstr ""
 #. module: shop_work_order
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Workshop"
+msgstr ""
+
+#. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__workshop_alert_at
+msgid "Workshop alerted at"
+msgstr ""
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
+msgid "Workshop alerted:"
 msgstr ""
 
 #. module: shop_work_order

@@ -66,6 +66,13 @@ export function isFinished(card) {
     return ["done", "cancel"].includes(card.state);
 }
 
+/** The orders of every stage that somebody has to hurry for, the first to be picked up first. The server sends every one
+ *  of them, also when the shop has more open orders than the list holds. */
+export function urgentOrders(summary) {
+    const orders = Object.values(summary?.tabs || {}).flat().filter((card) => card.pressing);
+    return orders.sort((a, b) => (a.pickup || "9").localeCompare(b.pickup || "9"));
+}
+
 /** The arrow to the next step, in the direction the page is read (the check of 24/12/2026). */
 export function nextArrow() {
     return localization.direction === "rtl" ? "←" : "→";

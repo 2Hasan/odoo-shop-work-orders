@@ -5,6 +5,8 @@ from odoo.tests import tagged
 
 from .wo_common import WorkOrderPosCommon
 
+ADDRESS = 'House 12, road 34\nblock 567'
+
 
 @tagged('post_install', '-at_install')
 class TestPosDelivery(WorkOrderPosCommon):
@@ -98,3 +100,52 @@ class TestPosDelivery(WorkOrderPosCommon):
         before = self.env['shop.work.order'].search_count([])
         self.pos.wo_delivery_apply(receipt.id, [open_order.id], False)
         self.assertEqual(self.env['shop.work.order'].search_count([]), before)
+
+    # ----- the address: the Customer Note of the delivery (the shop's request of 28/12/2026) -----
+
+    def _delivery_to(self, address, *others, **wo_values):
+        return self._sync(self._wo_order_data(lines=[
+            *others, {'product': self.delivery, 'quantity': 1, 'customer_note': address}], **wo_values))
+
+    def _address_of(self, work_order):
+        return self.pos.wo_order_detail(work_order.id)['delivery_note']
+
+    def test_the_address_is_on_the_order(self):
+        """The delivery is no item of the order, so its note has a place of its own. It is for whoever brings the
+        order: the workshop does not get it, as it does not get the phone number (19/12/2026)."""
+        work_order = self._wo_for(self._delivery_to(' %s \n' % ADDRESS, (self.sticker, 1)))
+        self.assertEqual(self._address_of(work_order), ADDRESS)
+        self.assertEqual([item['customer_note'] for item in self.pos.wo_order_detail(work_order.id)['items']], [False])
+        self.env['shop.work.step'].create({'item_id': work_order.item_ids.id, 'station_id': self.gluing.id})
+        work_order.action_send_to_workshop()
+        self.assertNotIn('block 567', str(self.pos.wo_ticket_data(work_order.id)))
+
+    def test_the_address_of_a_delivery_sold_later(self):
+        """On a receipt of its own, given to an open order."""
+        open_order = self._open_order()
+        receipt = self._delivery_to(ADDRESS, wo_requested=False)
+        self.assertFalse(self._address_of(open_order))
+        self.pos.wo_delivery_apply(receipt.id, [open_order.id], False)
+        self.assertEqual(self._address_of(open_order), ADDRESS)
+        open_order.is_delivery = False  # the delivery was refunded: the customer comes to the shop
+        self.assertFalse(self._address_of(open_order))
+
+    def test_the_address_of_a_delivery_only_order(self):
+        """Also when the employee was asked first: "Separate delivery"."""
+        self.assertEqual(self._address_of(self._wo_for(self._delivery_to(ADDRESS, wo_requested=False))), ADDRESS)
+        self._open_order()
+        receipt = self._delivery_to('Flat 8', wo_requested=False)
+        self.pos.wo_delivery_apply(receipt.id, [], True)
+        self.assertEqual(self._address_of(self._wo_for(receipt)), 'Flat 8')
+
+    def test_the_address_of_another_order(self):
+        """The delivery of a receipt was given to another order: an order made from that receipt later does not
+        get its address, also when it is delivered itself."""
+        open_order = self._open_order()
+        receipt = self._delivery_to(ADDRESS, (self.sticker, 1), wo_requested=False)
+        self.pos.wo_delivery_apply(receipt.id, [open_order.id], False)
+        self.pos.wo_create_from_receipt(receipt.id, '2027-01-10 12:00:00')
+        made_later = self._wo_for(receipt)
+        self.assertFalse(self._address_of(made_later))
+        self.pos.wo_delivery_apply(self._delivery_to('Flat 8', wo_requested=False).id, [made_later.id], False)
+        self.assertEqual((self._address_of(made_later), self._address_of(open_order)), ('Flat 8', ADDRESS))

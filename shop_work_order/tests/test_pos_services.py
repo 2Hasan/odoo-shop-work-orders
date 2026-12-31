@@ -61,7 +61,7 @@ class TestPosServices(WorkOrderPosCommon):
         service = self.pos.with_user(self.pos_user)
         self.assertEqual(
             service.with_context(wo_now=datetime(2026, 12, 15, 21, 13)).wo_quick_time('in_1h'),
-            {'time': '2026-12-16 10:00:00', 'moved': True})
+            {'time': '2026-12-16 10:00:00', 'moved': "The shop is closed then. This is the next time it opens."})
         self.assertEqual(
             service.with_context(wo_now=datetime(2026, 12, 15, 14, 0)).wo_quick_time('in_1h'),
             {'time': '2026-12-15 15:00:00', 'moved': False})
@@ -169,21 +169,23 @@ class TestPosServices(WorkOrderPosCommon):
         self.assertIn(order.id, [card['id'] for card in pos.wo_find('33445566')['orders']])
         self.assertIn(order.id, [card['id'] for card in pos.wo_find('formatted')['orders']])
 
-    def test_last_summary_is_not_replaced_by_no_reply(self):
-        """Spec 7.2: 'Convert to Order' takes the latest summary, not the latest chatter line."""
+    def test_followup_card_has_the_note_for_the_workshop(self):
+        """Spec 7.2: 'Convert to Order' takes what the customer wants, not the latest chatter line. Since the shop's
+        request of 28/12/2026 it takes every follow-up, not only the last one."""
         pos = self.pos.with_user(self.pos_user)
         lead_id = pos.wo_create_followup(self.partner.id, '0551234567', 'Wants 50 stickers', NEXT_AT, 'customer')
+        pos.wo_create_followup(self.partner.id, '0551234567', 'Matt, 5 x 5 cm', NEXT_AT, 'customer')
         pos.wo_card_no_reply(lead_id, NEXT_AT)
         card = next(c for c in pos.wo_orders_summary()['followups'] if c['id'] == lead_id)
-        self.assertEqual(card['last_summary'], 'Wants 50 stickers')
-        self.assertEqual(len(card['summaries']), 2)
-        self.assertIn('Wants 50 stickers', card['summaries'][1])
+        self.assertEqual(card['note'], 'Wants 50 stickers\nMatt, 5 x 5 cm')
+        self.assertEqual(len(card['summaries']), 3)
+        self.assertIn('Wants 50 stickers', card['summaries'][2])
 
     def test_manual_time_outside_hours_is_reported(self):
         """Spec 9.1: allowed, with a warning."""
         pos = self.pos.with_user(self.pos_user)
-        self.assertTrue(pos.wo_is_open('2026-12-21 10:00:00'))
-        self.assertFalse(pos.wo_is_open('2026-12-21 23:00:00'))
+        self.assertFalse(pos.wo_hours_warning('2026-12-21 10:00:00'))
+        self.assertEqual(pos.wo_hours_warning('2026-12-21 23:00:00'), "This time is outside shop hours.")
 
     def _sent_order(self):
         """One item, Printing then Gluing, in the workshop."""
@@ -295,7 +297,7 @@ class TestPosServices(WorkOrderPosCommon):
             return next(c for c in pos.wo_orders_summary()['followups'] if c['id'] == lead_id)
 
         pos.wo_card_no_reply(lead_id, NEXT_AT, 'Phone switched off')
-        self.assertEqual((card()['summaries'][0], card()['last_summary']),
+        self.assertEqual((card()['summaries'][0], card()['note']),
                          ('No reply: Phone switched off', 'Wants stickers'))
         pos.wo_card_no_reply(lead_id, NEXT_AT)  # without a note, as before
         self.assertEqual(card()['summaries'][0], 'No reply')

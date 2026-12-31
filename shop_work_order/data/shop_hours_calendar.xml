@@ -39,14 +39,7 @@
             <field name="hour_to">22</field>
             <field name="day_period">morning</field>
         </record>
-        <record id="shop_hours_att_fri" model="resource.calendar.attendance">
-            <field name="name">Shop Hours Friday</field>
-            <field name="calendar_id" ref="shop_hours_calendar"/>
-            <field name="dayofweek">4</field>
-            <field name="hour_from">10</field>
-            <field name="hour_to">22</field>
-            <field name="day_period">morning</field>
-        </record>
+        <!-- No line for Friday (4): the shop is closed (its request of 31/12/2026). -->
         <record id="shop_hours_att_sat" model="resource.calendar.attendance">
             <field name="name">Shop Hours Saturday</field>
             <field name="calendar_id" ref="shop_hours_calendar"/>

@@ -2,8 +2,9 @@
 <templates id="shop_work_order_buttons" xml:space="preserve">
     <t t-name="shop_work_order.OrderButtons">
         <div class="wo-order-buttons">
-            <button class="btn btn-lg wo-work-order-button" t-att-class="isRequested ? 'btn-warning' : 'btn-light'" t-on-click="openWorkOrder">
-                <i class="fa fa-fw fa-wrench"/> <t t-esc="label"/>
+            <button class="btn btn-lg wo-work-order-button" t-on-click="openWorkOrder"
+                    t-att-class="urgent ? 'wo-urgent-on' : isRequested ? 'btn-warning' : 'btn-light'">
+                <i class="fa fa-fw" t-att-class="urgent ? 'fa-bolt' : 'fa-wrench'"/> <t t-esc="label"/>
             </button>
             <button class="btn btn-lg btn-light wo-followup-button" t-on-click="openFollowup">
                 <i class="fa fa-fw fa-phone"/> Follow-up

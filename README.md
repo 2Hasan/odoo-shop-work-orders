@@ -56,6 +56,11 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
 - **Work Order button** on the product screen: pickup time with quick choices (*In 1 hour*, *Tomorrow
   10 AM*…), *Urgent*, a note for the workshop. The pickup time and the work-order number are printed on the
   receipt.
+- **Everything the customer owes** is printed on the receipt and shown on the order, with the part of this order
+  beside it.
+- **Customer Note**: what the cashier writes on a product with Odoo's own *Customer Note* button is shown with that
+  item on the order, on the work ticket and on the station page. The note of a delivery (its address) is shown only
+  at the till and in the backend.
 - **Work Order button on a paid receipt**, in Odoo's *Orders* screen: it makes the work order of an old
   receipt with its customer and its products, without what was refunded, or opens the one it already has.
   Printed again, the receipt has the pickup time and the number.
@@ -66,7 +71,13 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
   then the last *Finished Orders*. When there are more, it says how many.
 - **Follow-up cards** for customers who are deciding: next call time, *No reply* with a note
   (*Did not answer*, *Phone switched off*…), a suggestion to close after repeated no replies,
-  *Convert to Order*.
+  *Convert to Order*, which takes everything written on the card into the note for the workshop. At an ordinary
+  sale to the same customer, the dialog offers those words.
+- **Closed days**: wherever a time is chosen, a warning says when the shop is closed that day or the time is outside
+  the shop hours. The quick choices move to the next opening and say why.
+- **Urgent orders** have a bright red band with a bolt, a number on the *Orders* button, and a filter in the list,
+  until they are ready, and a delivery until it is with the customer.
+- **Alert Workshop**: one button on an order puts it first at its stations, with a violet band and a sound of its own.
 - **Design and approval**: *Sent to Customer* with a follow-up time, *Customer Approved*, *Changes
   Requested* with what the customer asked. The designer sees the last change request at the top of the
   order and every note written on it. An approved order has an alert until it is sent to the workshop.
@@ -90,12 +101,18 @@ Follow-up card ──► POS sale with "Work Order" ──► Awaiting Design �
 - **Alerts**: orders due soon or late, designs waiting too long, approvals at risk, orders not picked up,
   problems in the workshop, station laptops that stopped answering.
 - **Shift handover** question at set times: *Is any customer waiting for something you haven't recorded?*
+- **In the middle of the paper**: receipts and work tickets printed from the browser on a roll have the same blank
+  paper on both sides, and nothing is cut off.
 
 **In the workshop**
 
-- A **station page** per laptop: a big *Done* button, *Undo* for 60 seconds, *Problem* with a reason, the
-  file path with a *Copy* button and the preview picture (tap it to see it on the whole screen).
+- A **station page** per laptop: a big *Done* button, *Undo* for 60 seconds, *Problem* with a reason (or the
+  worker's own words under *Other*), the file path with a *Copy* button and the preview picture (tap it to see it on
+  the whole screen).
+- It shows the work and not the customer: no name, no phone number, no amount, unless somebody writes one in a note.
 - A bar with every station and its number of jobs; **beeps** when new work arrives, on every laptop.
+- An **alarm** when an urgent order arrives, and a sound of its own when the cashier alerts the workshop. Those jobs
+  come first, and the bar says how many there are.
 - A **General Display** for the hall: the station counts, large enough to read across the room.
 - Works on any computer with a browser: no Odoo user, nothing to install.
 
@@ -158,7 +175,7 @@ Never uninstall the module to update it: uninstalling deletes its data.
 
 | Setting | What it does |
 |---|---|
-| Shop hours | Opening days and hours. Quick times and alerts follow them; a time outside the hours moves to the next opening. |
+| Shop hours | Opening days and hours: 10:00 to 22:00, **closed on Friday**, until you change them. Quick times and alerts follow them; a quick time outside the hours moves to the next opening, and a typed one gets a warning. |
 | Time zone | The shop's clock. The cashier computers must use the same time zone. |
 | Delivery product | A receipt with this product becomes a delivery order. |
 | Reminder categories | Products of these POS categories remind the cashier to create a work order. |
@@ -188,7 +205,8 @@ take their orders and pay later (for example companies with a monthly account).
 3. **Send to Workshop**: for each item, tap the stations in order (**‖ Parallel** before a station runs it
    at the same time as the previous one), add routes or saved routes, add file paths and pictures, then
    press **Send to Workshop**. The work ticket prints.
-4. **Workshop**: each station presses **Done** on its page; the next station hears a beep.
+4. **Workshop**: each station presses **Done** on its page; the next station hears a beep. Is the customer waiting?
+   Open the order at the till and press **Alert Workshop**.
 5. **Ready**: choose the shelf, press **Contacted** after calling the customer, then **Picked Up** (or
    schedule the **delivery**). If the customer takes only the finished part first, use **Partial Pickup**.
    Pressed on the wrong order? Search for it, open it under *Finished Orders*, and press **Back to Ready**.
@@ -210,9 +228,13 @@ take their orders and pay later (for example companies with a monthly account).
 - **Old receipts**: without a search word, Odoo's *Orders* screen lists only the receipts of this till. Search
   by receipt number, date or customer to find those of the other tills.
 - **Amount owed**: the check before an order leaves uses the customer's whole account, not this order alone.
-- **Amount due** on an order is what its receipt put on the customer's account, and never more than the
-  customer owes now. A payment does not say which receipt it is for, so with several unpaid orders each can
-  show its amount until the account is settled.
+- **Total owed by the customer** is the whole account at that moment. **From this order** is what the receipt of the
+  order put on it, and never more than the customer owes now. A payment does not say which receipt it is for, so
+  with several unpaid orders each can show its amount until the account is settled.
+- **Sounds**: every laptop and the General Display sound the beeps, the alarm and the cashier's alert. The page must
+  have been started once with **Start**.
+- **Paper**: the middle of the paper is for rolls up to 120 mm wide, printed from the browser. On a larger page a
+  receipt stays in its corner.
 - **Pictures**: they are made smaller in the browser before the upload (1920 pixels, JPEG). After an order
   is finished, Odoo removes the picture files during its daily cleanup.
 - **Clipboard**: on a server reached over plain `http://`, the browser offers no clipboard API; the Copy

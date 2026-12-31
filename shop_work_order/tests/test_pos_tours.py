@@ -10,6 +10,8 @@ from odoo.tests import tagged
 
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 
+from .wo_common import open_every_day
+
 
 class PosTourCommon(TestPointOfSaleHttpCommon):
     """Products, settings and one customer for the browser tours."""
@@ -25,6 +27,7 @@ class PosTourCommon(TestPointOfSaleHttpCommon):
         # The handover dialog depends on the time of day and would cover the screens under test.
         params.set_param('shop_work_order.handover_times', '23:59')
         self.env.ref('shop_work_order.shop_hours_calendar').tz = 'UTC'  # decision D3
+        open_every_day(self.env)
         reminder = self.env['pos.category'].create({'name': 'Needs a work order'})
         params.set_param('shop_work_order.reminder_categ_ids', str(reminder.id))
         self.plain = self._product('Plain Card')
@@ -38,6 +41,15 @@ class PosTourCommon(TestPointOfSaleHttpCommon):
         return self.env['product.product'].create(dict({
             'name': name, 'list_price': 10.0, 'available_in_pos': True, 'taxes_id': False,
         }, **values))
+
+    def _till_in_arabic(self):
+        self.env['res.lang']._activate_lang('ar_001')
+        self.pos_user.lang = 'ar_001'
+        # The first right-to-left page compiles its styles, which takes longer than the browser waits.
+        self.authenticate('pos_user', 'pos_user')
+        page = self.url_open(self._get_url(), timeout=300).text
+        for asset in set(re.findall(r'"(/web/assets/[^"]+)"', page)):
+            self.url_open(asset, timeout=300)
 
     def _unpaid_invoice(self, partner, amount):
         self.env['account.move'].create({
@@ -97,6 +109,27 @@ class TestPosToursFullHD(PosTourCommon):
         self.assertEqual(design.state, 'design')
         self.assertTrue(self._work_order_of(self._paid_order()))
 
+    def test_tour_the_cashier_marks_an_order_urgent(self):
+        self.start_pos_tour('shop_work_order_mark_urgent')
+        self.assertTrue(self._work_order_of(self._paid_order()).urgent)
+
+    def test_tour_urgent_orders(self):
+        """The shop's request of 29/12/2026: an urgent order is seen at once, on the screen and on paper."""
+        orders = {}
+        for name, days, values in (
+                ('Gift box', 7, {'urgent': True, 'state': 'ready', 'is_delivery': True}),
+                ('Door sign', 6, {'urgent': True}), ('Window letters', 5, {'urgent': True}), ('Name badge', 4, {}),
+                ('Shelf sign', 3, {'urgent': True, 'state': 'ready'}), ('Old banner', -30, {'urgent': True, 'state': 'done'})):
+            orders[name] = self._open_order(days)
+            orders[name].write(values)
+            self.env['shop.work.item'].create({'work_order_id': orders[name].id, 'name': name})
+        self.env['shop.work.step'].create({
+            'item_id': orders['Window letters'].item_ids.id, 'station_id': self.env.ref('shop_work_order.station_printing').id})
+        orders['Window letters'].file_path = 'Z:\\jobs\\letters.pdf'
+        orders['Window letters'].action_send_to_workshop()
+        self.start_pos_tour('shop_work_order_urgent')
+        self.assertEqual([name for name, order in orders.items() if order.urgent], ['Shelf sign', 'Old banner'])
+
 
 @tagged('post_install', '-at_install')
 class TestPosTours(PosTourCommon):
@@ -104,7 +137,8 @@ class TestPosTours(PosTourCommon):
 
     def test_tour_orders_on_a_laptop(self):
         """Decision D14: without room beside the products, the same list opens as a dialog."""
-        self._orders_to_show()
+        design, _ready = self._orders_to_show()
+        design.urgent = True
         self.start_pos_tour('shop_work_order_laptop')
 
     def test_tour_handover_waits_for_the_employee(self):
@@ -119,7 +153,8 @@ class TestPosTours(PosTourCommon):
         self.start_pos_tour('shop_work_order_smoke')
 
     def test_tour_quick_time_when_the_shop_is_closed(self):
-        """Owner, 2026-12-16: "In 1 hour" showed another day without a word about why."""
+        """Owner, 2026-12-16: "In 1 hour" showed another day without a word about why. 31/12/2026: nor did anything say that
+        the shop is closed on Friday."""
         day = fields.Datetime.now() + timedelta(days=2)
         self.env.ref('shop_work_order.shop_hours_calendar').attendance_ids = [(5, 0, 0), (0, 0, {
             'name': 'The only open hours', 'dayofweek': str(day.weekday()), 'hour_from': 10, 'hour_to': 11,
@@ -163,8 +198,7 @@ class TestPosTours(PosTourCommon):
     def test_tour_work_order_sale_arabic(self):
         """Criteria 45 and 49: the same sale by a user whose language is Arabic. Phone numbers are
         found without the country code and read from left to right."""
-        self.env['res.lang']._activate_lang('ar_001')
-        self.pos_user.lang = 'ar_001'
+        self._till_in_arabic()
         self.env.company.country_id = self.env.ref('base.bh')
         by_name, by_number = self.env['res.partner'].create([
             {'name': 'أحمد', 'phone': '+973 3900 1122'},
@@ -187,11 +221,6 @@ class TestPosTours(PosTourCommon):
                 })
         self.env['crm.lead'].sudo()._wo_create(
             by_number, 'يريد لوحة', fields.Datetime.now() - timedelta(days=1), 'customer')
-        # The first right-to-left page compiles its styles, which takes longer than the browser waits.
-        self.authenticate('pos_user', 'pos_user')
-        page = self.url_open(self._get_url(), timeout=300).text
-        for asset in set(re.findall(r'"(/web/assets/[^"]+)"', page)):
-            self.url_open(asset, timeout=300)
         self.start_pos_tour('shop_work_order_sale_ar')
         self._check_work_order_sale()
 
@@ -232,14 +261,52 @@ class TestPosTours(PosTourCommon):
     def test_tour_old_receipt(self):
         """The shop's request of 28/12/2026: the cashier makes the work order of a receipt that was paid before."""
         receipt, nameless = self._old_receipts()
+        self.env['crm.lead'].sudo()._wo_create(
+            self.customer, 'Wants a sign\n2 m, gold', fields.Datetime.now() + timedelta(days=1), 'customer')
         self.start_pos_tour('shop_work_order_old_receipt', timeout=120)
         cancelled, work_order = self._work_order_of(receipt).sorted('id')
         self.assertEqual((cancelled.state, work_order.state), ('cancel', 'design'))
-        self.assertEqual((work_order.partner_id, work_order.note), (self.customer, 'Blue vinyl'))
+        self.assertEqual((work_order.partner_id, work_order.note),
+                         (self.customer, 'Blue vinyl\nWants a sign\n2 m, gold'))
         self.assertEqual([(item.name, item.qty) for item in work_order.item_ids], [('Plain Card', 2)])
         self.assertEqual(work_order.pickup_datetime, cancelled.pickup_datetime)
         self.assertEqual(self._work_order_of(nameless).partner_id, self.customer)
         self.assertFalse(nameless.partner_id)
+
+    # ----- everything the customer owes (the shop's request of 31/12/2026) -------
+
+    def _debts(self, **till):
+        """A customer who owes 7 from before, one who owes nothing, and a till that can put a sale on the account."""
+        self._unpaid_invoice(self.customer, 7)
+        self.env['res.partner'].create({'name': 'Paid Customer'})
+        method = self.env['pos.payment.method'].create({'name': 'On the account', 'split_transactions': True})
+        self.assertEqual(method.type, 'pay_later')
+        self.main_pos_config.with_context(bypass_payment_method_ids_forbidden_change=True).write(
+            dict(till, payment_method_ids=[(4, method.id)]))
+
+    def test_tour_receipt_with_everything_owed(self):
+        self._debts()
+        self.start_pos_tour('shop_work_order_receipt_balance', timeout=120)
+
+    def test_tour_receipt_printed_by_itself(self):
+        self._debts(iface_print_auto=True, iface_print_skip_screen=True)
+        self.start_pos_tour('shop_work_order_receipt_balance_auto', timeout=120)
+
+    def test_tour_receipt_nothing_owed(self):
+        self._debts()
+        self.start_pos_tour('shop_work_order_receipt_nothing_owed')
+
+    def test_tour_whole_amount_on_the_cards(self):
+        for item, invoice, put_on_account in (('Door sign', 27, 20), ('Gift box', 12.5, 12.5), ('Name badge', 0, 0)):
+            order = self._open_order()
+            order.write({
+                'partner_id': self.env['res.partner'].create({'name': 'Customer of the %s' % item}).id,
+                'pay_later_amount': put_on_account,
+            })
+            self.env['shop.work.item'].create({'work_order_id': order.id, 'name': item})
+            if invoice:
+                self._unpaid_invoice(order.partner_id, invoice)
+        self.start_pos_tour('shop_work_order_whole_amount')
 
     def test_tour_reminder_no(self):
         """Criterion 5: the reminder appears for a configured category; No leaves no trace."""
@@ -254,7 +321,8 @@ class TestPosTours(PosTourCommon):
         order = self._paid_order()
         work_order = self._work_order_of(order)
         self.assertEqual(work_order.partner_id.phone, '+97339998877')
-        self.assertEqual(work_order.note, '200 stickers for Sunday')
+        self.assertEqual(work_order.note, '200 stickers for Sunday\nMatt, 5 x 5 cm')
+        self.assertEqual(work_order.item_ids.customer_note, 'Round corners')
         self.assertTrue(work_order.pickup_datetime)
         self.assertTrue(work_order.lead_id.converted)
         self.assertTrue(work_order.lead_id.stage_id.is_won)
@@ -264,7 +332,17 @@ class TestPosTours(PosTourCommon):
         lead = self.env['crm.lead'].sudo()._wo_create(
             self.customer, 'Wants a sign', fields.Datetime.now() + timedelta(days=1), 'customer')
         self.start_pos_tour('shop_work_order_close_card')
-        self.assertTrue(self._work_order_of(self._paid_order()))
+        # The customer was chosen at the payment: the dialog could not show the words of the follow-up.
+        self.assertEqual(self._work_order_of(self._paid_order()).note, 'Wants a sign')
+        self.assertTrue(lead.stage_id.is_won)
+
+    def test_tour_words_of_the_followup(self):
+        """The shop's request of 28/12/2026: in an ordinary sale the note was empty although the customer had a
+        follow-up."""
+        lead = self.env['crm.lead'].sudo()._wo_create(
+            self.customer, 'Wants a sign', fields.Datetime.now() + timedelta(days=1), 'customer')
+        self.start_pos_tour('shop_work_order_followup_words')
+        self.assertEqual(self._work_order_of(self._paid_order()).note, 'Small sign, white')
         self.assertTrue(lead.stage_id.is_won)
 
     def test_tour_delivery_needs_customer(self):
@@ -334,7 +412,8 @@ class TestPosTours(PosTourCommon):
             'partner_id': self.customer.id,
             'amount_tax': 0, 'amount_total': 1000, 'amount_paid': 0, 'amount_return': 0,
             'lines': [(0, 0, {'product_id': self.plain.id, 'qty': 100, 'price_unit': 10,
-                              'price_subtotal': 1000, 'price_subtotal_incl': 1000})],
+                              'price_subtotal': 1000, 'price_subtotal_incl': 1000,
+                              'customer_note': '50 x 30 cm\nwhite, 3 mm'})],
         })
         item = self.env['shop.work.item'].create({
             'work_order_id': order.id, 'name': 'Plain Card', 'qty': 100, 'pos_line_ids': [(6, 0, sale.lines.ids)],
@@ -384,12 +463,31 @@ class TestPosTours(PosTourCommon):
         self.assertEqual(order.state, 'approval')
         self.assertEqual(item.step_ids.station_id, self.env.ref('shop_work_order.station_printing'))
 
+    def test_tour_alert_the_workshop(self):
+        """The shop's request of 31/12/2026: the cashier alerts the workshop about one order."""
+        order = self._open_order()
+        item = self.env['shop.work.item'].create({
+            'work_order_id': order.id, 'name': 'Door sign', 'file_path': 'Z:\\jobs\\door.pdf'})
+        self.env['shop.work.step'].create({
+            'item_id': item.id, 'station_id': self.env.ref('shop_work_order.station_printing').id})
+        order.action_send_to_workshop()
+        self.start_pos_tour('shop_work_order_alert_workshop')
+        self.assertTrue(order.workshop_alert_at)
+
     def test_tour_partial_pickup(self):
         """The shop's request of 19/12/2026: the stickers are taken now, the box stays in the workshop."""
         order = self._open_order()
         order.file_path = 'Z:\\jobs\\box.pdf'
         Item, Step = self.env['shop.work.item'], self.env['shop.work.step']
-        stickers = Item.create({'work_order_id': order.id, 'name': 'Sticker Sheet', 'qty': 50})
+        sale = self.env['pos.order'].create({
+            'session_id': self.main_pos_config.current_session_id.id, 'partner_id': self.customer.id,
+            'amount_tax': 0, 'amount_total': 500, 'amount_paid': 0, 'amount_return': 0,
+            'lines': [(0, 0, {'product_id': self.sticker.id, 'qty': 50, 'price_unit': 10,
+                              'price_subtotal': 500, 'price_subtotal_incl': 500,
+                              'customer_note': '50 x 30 cm\nwhite, 3 mm'})],
+        })
+        stickers = Item.create({'work_order_id': order.id, 'name': 'Sticker Sheet', 'qty': 50,
+                                'pos_line_ids': [(6, 0, sale.lines.ids)]})
         box = Item.create({'work_order_id': order.id, 'name': 'Acrylic box', 'qty': 1})
         Step.create({'item_id': stickers.id, 'station_id': self.env.ref('shop_work_order.station_gluing').id})
         Step.create({'item_id': box.id, 'station_id': self.env.ref('shop_work_order.station_co2').id})
@@ -418,6 +516,18 @@ class TestPosTours(PosTourCommon):
     def test_tour_delivery_path(self):
         """Criterion 43: location, schedule, out, returned, schedule again, out, delivered."""
         order = self._ready_order(is_delivery=True)
+        # The address was written on the delivery, which was sold on a receipt of its own.
+        session = self.main_pos_config.current_session_id
+        receipt = self.env['pos.order'].create({
+            'session_id': session.id, 'company_id': session.company_id.id, 'partner_id': self.customer.id,
+            'amount_tax': 0, 'amount_total': 10, 'amount_paid': 10, 'amount_return': 0,
+            'lines': [(0, 0, {
+                'name': 'Delivery', 'product_id': self.delivery.id, 'qty': 1, 'price_unit': 10,
+                'price_subtotal': 10, 'price_subtotal_incl': 10, 'customer_note': 'House 12, road 34\nblock 567',
+            })],
+        })
+        self.env['shop.work.delivery.link'].create({
+            'pos_order_id': receipt.id, 'state': 'done', 'work_order_ids': [(6, 0, order.ids)]})
         self.start_pos_tour('shop_work_order_delivery_path')
         self.assertEqual(order.state, 'done')
         self.assertTrue(order.delivered_at)

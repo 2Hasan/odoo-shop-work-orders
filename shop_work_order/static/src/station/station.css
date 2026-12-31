@@ -17,12 +17,18 @@ body { min-height: 100vh; }
 .wo-station.wo-flash { animation: wo-blink 0.5s steps(2, start) 4; }
 .wo-station-name { font-size: 20px; font-weight: 600; }
 .wo-station-count { font-size: 40px; font-weight: 800; }
+.wo-station-work { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.wo-station-marks { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 /* The General Display fills the hall screen, so the numbers are read from across the room (spec 7.9). */
 body[data-display-only="1"] .wo-stations { min-height: 100vh; gap: 2vh; padding: 2vh; }
 body[data-display-only="1"] .wo-main { display: none; }
 .wo-station.wo-big { flex: 1 1 40%; align-items: center; justify-content: center; text-align: center; }
 .wo-station.wo-big .wo-station-name { font-size: max(36px, 7vh); }
-.wo-station.wo-big .wo-station-count { font-size: max(110px, 26vh); line-height: 1.1; }
+.wo-station.wo-big .wo-station-count { font-size: max(110px, 26vh); line-height: 0.95; }
+.wo-station.wo-big .wo-station-work { flex-direction: column; }
+.wo-station.wo-big .wo-station-marks { flex-flow: row wrap; justify-content: center; gap: 1vh 2vh; }
+.wo-station.wo-big .wo-station-marks:not(:empty) { margin-top: 1.5vh; }
+.wo-station.wo-big .wo-station-call, .wo-station.wo-big .wo-station-urgent { font-size: max(28px, 5.5vh); }
 
 .wo-main { padding: 12px; }
 .wo-main h2 { font-size: 26px; margin: 8px 0 12px; }
@@ -39,12 +45,35 @@ body[data-display-only="1"] .wo-main { display: none; }
 }
 .wo-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wo-number { font-size: 34px; font-weight: 800; }
-.wo-version, .wo-customer, .wo-station-label, .wo-note, .wo-file { font-size: 18px; }
+.wo-version, .wo-station-label, .wo-note, .wo-file { font-size: 18px; }
 .wo-item { font-size: 24px; font-weight: 600; }
+/* Written in several lines: each stays in its line, beside the label or, when it is too long, under it. */
+.wo-lines { display: inline-block; max-width: 100%; vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
+.wo-job .wo-note { width: fit-content; max-width: 100%; margin: 6px 0; padding: 6px 12px; border-radius: 8px; background: #fff3cd; }
 .wo-pickup { font-size: 20px; font-weight: 600; }
 .wo-pickup.wo-urgency-late { color: #c0392b; }
 .wo-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #1d1d1b; color: #fff; font-size: 16px; }
-.wo-badge-urgent { background: #ffd166; color: #1d1d1b; font-weight: 700; }
+/* Urgent (the shop's request of 29/12/2026): a red band across the whole card and red around it, seen from the machine.
+   The same red names it on a station's number and on a job that is still coming.
+   The cashier's alert about one order (the shop's request of 31/12/2026) is the same in violet, a colour that nothing else
+   has. An order can be both: the bands are side by side, and one frame is around the other. */
+.wo-urgent-band, .wo-urgent-mark, .wo-station-urgent { background: #d50000; color: #fff; font-weight: 800; }
+.wo-call-band, .wo-call-mark, .wo-station-call { background: #6a1b9a; color: #fff; font-weight: 800; }
+.wo-urgent-band::before, .wo-urgent-mark::before, .wo-station-urgent::before,
+.wo-call-band::before, .wo-call-mark::before, .wo-station-call::before { content: ""; display: inline-block; height: 0.9em; margin-inline-end: 0.35em; vertical-align: -0.08em; background: currentColor; }
+.wo-urgent-band::before, .wo-urgent-mark::before, .wo-station-urgent::before { width: 0.6em; clip-path: polygon(62% 0, 0 58%, 44% 58%, 30% 100%, 100% 38%, 58% 38%, 82% 0); }
+.wo-call-band::before, .wo-call-mark::before, .wo-station-call::before { width: 0.9em; clip-path: polygon(44% 0, 56% 0, 58% 8%, 74% 16%, 82% 34%, 84% 60%, 98% 78%, 98% 84%, 62% 84%, 57% 98%, 43% 98%, 38% 84%, 2% 84%, 2% 78%, 16% 60%, 18% 34%, 26% 16%, 42% 8%); }
+.wo-card-urgent { box-shadow: 0 0 0 4px #d50000; }
+.wo-card-call { box-shadow: 0 0 0 4px #6a1b9a; }
+.wo-card-call.wo-card-urgent { margin: 20px 0; box-shadow: 0 0 0 4px #6a1b9a, 0 0 0 8px #d50000; }
+.wo-bands { grid-column: 1 / -1; display: flex; flex-wrap: wrap; margin: -14px -14px 0; margin-inline-start: -22px; border-radius: 12px 12px 0 0; overflow: hidden; }
+.wo-bands > div { flex: 1 1 auto; padding: 6px 14px; font-size: 30px; line-height: 1.2; }
+.wo-bands > div:first-child { padding-inline-start: 22px; }
+@media (max-width: 600px) { .wo-bands > div { font-size: 22px; } }
+.wo-urgent-mark, .wo-call-mark { display: inline-block; margin-inline-end: 8px; padding: 2px 10px; border-radius: 6px; }
+.wo-station-urgent, .wo-station-call { padding: 4px 12px; border-radius: 8px; font-size: 20px; line-height: 1.2; }
+.wo-alert .wo-station-urgent { background: #fff; color: #d50000; }
+.wo-alert .wo-station-call { background: #fff; color: #6a1b9a; }
 .wo-details { font-size: 18px; line-height: 1.5; }
 .wo-file code { direction: ltr; unicode-bidi: plaintext; background: #f0f0ec; padding: 4px 6px; border-radius: 6px; word-break: break-all; }
 .wo-copy { font-size: 18px; min-height: 48px; padding: 8px 14px; margin-inline-start: 8px; border-radius: 8px; border: 2px solid #1d1d1b; background: #fff; cursor: pointer; }
@@ -56,8 +85,19 @@ body[data-display-only="1"] .wo-main { display: none; }
 .wo-card.wo-flash { animation: wo-blink 0.5s steps(2, start) 4; }
 .wo-problem-menu summary { font-size: 22px; min-height: 64px; padding: 14px 18px; border-radius: 10px; background: #fff; border: 2px solid #c0392b; color: #c0392b; cursor: pointer; list-style: none; }
 .wo-reason { display: block; width: 100%; margin-top: 8px; font-size: 20px; min-height: 60px; border-radius: 10px; border: 2px solid #1d1d1b; background: #fff; cursor: pointer; }
+.wo-problem { font-size: 20px; font-weight: 600; color: #8f1d14; }
+/* "Other": the worker writes what the problem is (the shop's request of 28/12/2026). */
+.wo-ask { width: min(640px, 94vw); padding: 20px; border: 0; border-radius: 12px; color: inherit; font-size: 20px; }
+.wo-ask::backdrop { background: rgba(0, 0, 0, 0.6); }
+.wo-ask-job { overflow-wrap: anywhere; }
+.wo-ask-title { display: block; margin: 6px 0 10px; font-size: 26px; font-weight: 700; }
+.wo-ask-text { display: block; width: 100%; padding: 12px; border: 2px solid #1d1d1b; border-radius: 10px; font: inherit; font-size: 24px; resize: vertical; }
+.wo-ask-error { margin-top: 10px; font-weight: 600; color: #8f1d14; }
+.wo-ask-error:empty { display: none; }
+.wo-ask-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .wo-coming { background: #fff; border-radius: 12px; padding: 12px 14px; font-size: 20px; }
 .wo-coming summary { font-size: 22px; font-weight: 600; cursor: pointer; }
+.wo-coming summary .wo-urgent-mark, .wo-coming summary .wo-call-mark { margin-inline-start: 12px; }
 .wo-waiting { padding: 6px 0; border-bottom: 1px solid #e6e6e2; }
 
 /* The picture of the design beside its path; a tap shows it on the whole screen, another tap closes it. */

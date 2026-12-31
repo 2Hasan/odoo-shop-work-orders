@@ -51,16 +51,21 @@ def _strings(lang):
         'copy': env._("Copy"),
         'next': env._("Next"),
         'last_step': env._("Last step"),
-        'in_parallel_with': env._("In parallel with"),
         'waiting_for': env._("Waiting for"),
         'ticket_version': env._("Ticket version"),
         'urgent': env._("Urgent"),
+        'alert': env._("Alert"),
+        'from_the_cashier': env._("Alert from the cashier"),
         'note': env._("Note:"),
+        'customer_note': env._("Customer Note:"),
         'sample': env._("Sample"),
         'wrong_file': env._("Wrong file"),
         'missing_material': env._("Missing material"),
         'machine_fault': env._("Machine fault"),
         'other': env._("Other"),
+        'what_problem': env._("What is the problem?"),
+        'send': env._("Send"),
+        'cancel': env._("Cancel"),
         'show_larger': env._("Show larger"),
         'close': env._("Close"),
     }
@@ -114,13 +119,13 @@ class ShopWorkStationController(http.Controller):
     # ----- data (spec 10.8) -----------------------------------------------
 
     def _step_card(self, step):
+        """What the work needs, and nothing about the customer: neither the name nor the number, which is the name of
+        most (the shop's request of 31/12/2026)."""
         order = step.work_order_id
         item = step.item_id
         route = step._route_steps()  # another route of the item is other work, not this one's next
         later = route.filtered(lambda s: s.group > step.group and s.state not in ('done', 'cancel'))
         next_group = min(later.mapped('group')) if later else False
-        parallel = route.filtered(
-            lambda s: s.group == step.group and s.id != step.id and s.state not in ('done', 'cancel'))
         previous = route.filtered(lambda s: s.group < step.group and s.state != 'done')
         return {
             'id': step.id,
@@ -129,11 +134,12 @@ class ShopWorkStationController(http.Controller):
             'station': step.station_id.name,
             'order_number': order.name,
             'ticket_version': order.ticket_version,
-            'customer': order.partner_id.name or False,
             'item': item.name,
             'qty': item.qty,
+            'customer_note': item.customer_note or False,
             'urgency': order.urgency,
             'urgent': order.urgent,
+            'alert': request.env['shop.work.pos']._clock_since(order.workshop_alert_at),
             'is_sample': order.is_sample,
             'pickup': fields.Datetime.to_string(order.pickup_datetime) if order.pickup_datetime else False,
             'pickup_text': request.env['shop.work.pos']._day_clock(order.pickup_datetime)
@@ -144,7 +150,6 @@ class ShopWorkStationController(http.Controller):
             'image': self._image_version(step),
             'next': [s.station_id.name for s in later.filtered(lambda s: s.group == next_group)]
             if next_group else [],
-            'parallel_with': [s.station_id.name for s in parallel],
             'waiting_for': [s.station_id.name for s in previous],
             'problem_reason': step.problem_reason or False,
         }
@@ -183,12 +188,21 @@ class ShopWorkStationController(http.Controller):
         for station in stations:
             station_steps = open_steps.filtered(lambda s, st=station: s.station_id == st)
             ready = station_steps.filtered(lambda s: s.state == 'ready')
+            urgent = ready.filtered('work_order_id.urgent')
+            # Also a step with a problem: the cashier wants somebody to look at it now.
+            alerted = station_steps.filtered(lambda s: s.state != 'waiting' and s.work_order_id.workshop_alert_at)
             counts.append({
                 'id': station.id,
                 'name': station.name,
                 'beep_count': station.beep_count,
                 'ready_count': len(ready),
                 'ready_step_ids': ready.ids,
+                # Numbers like the others: no screen gets the orders of another station (spec 7.8).
+                'urgent_count': len(urgent),
+                'urgent_step_ids': urgent.ids,
+                'alert_count': len(alerted),
+                # Alerted again, it is another key, and it sounds again.
+                'alert_keys': ['%d-%d' % (s.id, s.work_order_id.workshop_alert_at.timestamp()) for s in alerted],
                 'problem': any(s.state == 'problem' for s in station_steps),
                 'late': any(s.work_order_id.urgency == 'late' for s in station_steps),
             })
@@ -274,7 +288,7 @@ class ShopWorkStationController(http.Controller):
             elif action == 'undo':
                 step.action_undo()
             elif action == 'problem':
-                step.action_problem(body.get('reason', ''))
+                step.action_problem(body.get('reason'))
         except UserError as exc:
             return _json({'error': str(exc)}, status=409)
         self._touch(device)

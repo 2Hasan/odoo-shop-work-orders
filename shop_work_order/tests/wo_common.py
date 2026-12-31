@@ -2,6 +2,13 @@
 from odoo.addons.point_of_sale.tests.common import TestPoSCommon
 
 
+def open_every_day(env):
+    """For tests that use the real date: on a Thursday, "Tomorrow 10 AM" is a Friday, and the shop is closed (the
+    shop's request of 31/12/2026)."""
+    env.ref('shop_work_order.shop_hours_calendar').attendance_ids = [(5, 0, 0)] + [
+        (0, 0, {'name': 'Every day', 'dayofweek': str(day), 'hour_from': 10, 'hour_to': 22}) for day in range(7)]
+
+
 class WorkOrderPosCommon(TestPoSCommon):
     """Shared POS helpers for the work-order tests (spec 0.2: TestPoSCommon, create_ui_order_data, _create_orders)."""
 
@@ -24,7 +31,7 @@ class WorkOrderPosCommon(TestPoSCommon):
     def _wo_order_data(self, lines=None, customer=True, payments=None, **wo_values):
         """UI order data for a work-order POS sale. payments: [(payment method, amount)], cash by default."""
         data = self.create_ui_order_data(
-            lines or [(self.sticker, 2)],
+            [(self.sticker, 2)] if lines is None else lines,
             customer=self.partner if customer else False,
             payments=payments,
         )

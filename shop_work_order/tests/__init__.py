@@ -27,3 +27,8 @@ from . import test_pos_tours
 from . import test_receipt_templates
 from . import test_audit_fixes
 from . import test_old_receipt
+from . import test_customer_note
+from . import test_paper
+from . import test_customer_due
+from . import test_closed_days
+from . import test_workshop_alert

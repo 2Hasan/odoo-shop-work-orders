@@ -21,6 +21,7 @@ const ENGLISH = {
     tomorrow: "Tomorrow 10 AM",
     customerRequired: "Customer required",
     pickup: "Pickup",
+    reprint: "Reprint Ticket",
 };
 const ARABIC = {
     orders: "الطلبات",
@@ -29,6 +30,7 @@ const ARABIC = {
     tomorrow: "غداً الساعة 10 صباحاً",
     customerRequired: "العميل مطلوب",
     pickup: "الاستلام",
+    reprint: "إعادة الطباعة",
 };
 
 const ACTIVE = ".modal:not(.o_inactive_modal)";
@@ -83,6 +85,19 @@ const quickTime = (label) => [
     },
 ];
 
+/** The whole text: a tour selector finds only a part of it. */
+const noteIs = (value) => ({
+    content: `the note for the workshop is ${JSON.stringify(value)}`,
+    trigger: `${ACTIVE} #wo_note_text`,
+    run: async () => {
+        const note = () => document.querySelector(`${ACTIVE} #wo_note_text`)?.value;
+        for (let tries = 0; tries < 60 && note() !== value; tries++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expectTrue(`the note is ${JSON.stringify(note())}`, note() === value);
+    },
+});
+
 const pay = () => [
     ProductScreen.clickPayButton(),
     PaymentScreen.clickPaymentMethod("Bank"),
@@ -90,18 +105,29 @@ const pay = () => [
 ];
 
 /** Searched, not only looked for: a working shop has thousands of customers and the list shows a part. */
-const chooseCustomer = (name) => [
-    PaymentScreen.clickPartnerButton(),
+const chooseCustomer = (name, screen = PaymentScreen) => [
+    screen.clickPartnerButton(),
     edit(".modal .input-group input", name),
     PartnerList.clickPartner(name),
 ];
 
-const payAs = (customer) => [
+const payAs = (customer, method = "Bank") => [
     ProductScreen.clickPayButton(),
     chooseCustomer(customer),
-    PaymentScreen.clickPaymentMethod("Bank"),
+    PaymentScreen.clickPaymentMethod(method),
     PaymentScreen.clickValidate(),
 ];
+
+/** The browser's print dialog would block the tour: what is printed is kept as text instead. */
+const keepReceipt = () => ({
+    content: "keep the printed receipt as text",
+    trigger: "body",
+    run: () => {
+        window.print = () => {
+            document.body.dataset.receipt = document.querySelector(".render-container").textContent;
+        };
+    },
+});
 
 // ----- screens open and close ---------------------------------------------
 
@@ -119,16 +145,48 @@ addTour("shop_work_order_smoke", () => [
     closeDialog(),
 ]);
 
-/* The shop opens for one hour, two days from now: "In 1 hour" is always outside its hours. */
-addTour("shop_work_order_closed_shop", () => [
-    openRegister(),
-    click(".wo-work-order-button"),
-    quickTime("In 1 hour"),
-    see(`${ACTIVE} .alert:contains("The shop is closed then. This is the next time it opens.")`),
-    quickTime("Day after tomorrow"), // inside the open hour: nothing to explain
-    see(`${ACTIVE} .modal-body:not(:has(.alert))`),
-    closeDialog(),
-]);
+const dayFromNow = (days, hours = 0) => luxon.DateTime.utc().plus({ days, hours });
+const nothingToExplain = () => see(`${ACTIVE} .modal-body:not(:has(.alert))`);
+
+const typeTime = (days, clock) => ({
+    content: `type ${clock}, ${days} days from now`,
+    trigger: `${ACTIVE} input[type="datetime-local"]`,
+    run: ({ anchor }) => {
+        anchor.value = `${dayFromNow(days).toFormat("yyyy-MM-dd")}T${clock}`;
+        expectTrue("the browser takes the value", anchor.value.endsWith(clock));
+        anchor.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+});
+
+/* The shop opens for one hour, two days from now: "In 1 hour" is always outside its hours. On a day without open hours
+   the message names the day (the shop's request of 31/12/2026: nothing said that it is closed on Friday). */
+addTour("shop_work_order_closed_shop", () => {
+    const closedOn = (day) => `The shop is closed on ${day.setLocale("en").toFormat("cccc")}.`;
+    const quickAnswer = (day) => see(`${ACTIVE} .alert:contains("${closedOn(day)} This is the next time it opens.")`);
+    const warning = (text) => see(`${ACTIVE} .alert-warning:contains("${text}"):not(:contains("next time"))`);
+    return [
+        openRegister(),
+        click(".wo-work-order-button"),
+        quickTime("In 1 hour"),
+        quickAnswer(dayFromNow(0, 1)),
+        quickTime("Day after tomorrow"), // inside the open hour
+        nothingToExplain(),
+        closeDialog(),
+        // The same in a follow-up, for the buttons and for a time that is typed.
+        showControlButtons(),
+        click(".wo-followup-button"),
+        dialogTitle("Follow-up"),
+        quickTime("Tomorrow 10 AM"),
+        quickAnswer(dayFromNow(1)),
+        typeTime(1, "12:00"),
+        warning(closedOn(dayFromNow(1))),
+        typeTime(2, "10:30"),
+        nothingToExplain(),
+        typeTime(2, "15:00"),
+        warning("This time is outside shop hours."),
+        closeDialog(),
+    ];
+});
 
 // ----- criterion 1: an ordinary sale is unchanged --------------------------
 
@@ -311,6 +369,11 @@ addTour("shop_work_order_old_receipt", () => [
     dialogTitle("Work Order"),
     quickTime("Tomorrow 10 AM"),
     edit(`${ACTIVE} textarea`, "Blue vinyl"),
+    // The customer's open follow-up: its words are added after what is typed (the shop's request of 28/12/2026).
+    see(`${ACTIVE} .wo-followup-words:contains("Wants a sign")`),
+    dialogButton("Add to the note"),
+    noteIs("Blue vinyl\nWants a sign\n2 m, gold"),
+    see(`${ACTIVE}:not(:has(.wo-followup-words))`),
     confirmDialog(),
     see(`body:not(:has(.modal)) .o_notification:contains("created"):contains("WO-")`),
     {
@@ -322,15 +385,7 @@ addTour("shop_work_order_old_receipt", () => [
         },
     },
     // Printed again, the receipt says when to come, and the number.
-    {
-        content: "keep the printed receipt as text",
-        trigger: "body",
-        run: () => {
-            window.print = () => {
-                document.body.dataset.receipt = document.querySelector(".render-container").textContent;
-            };
-        },
-    },
+    keepReceipt(),
     TicketScreen.clickControlButton("Print Receipt"),
     see(`body[data-receipt*="Pickup Time"][data-receipt*="WO-"]`),
     // Pressed again, it opens the order. It is cancelled there.
@@ -348,7 +403,7 @@ addTour("shop_work_order_old_receipt", () => [
     see(`body:not(:has(.modal))`),
     click(RECEIPT_BUTTON),
     dialogButton("Yes"),
-    see(`${ACTIVE} textarea:value("Blue vinyl")`),
+    noteIs("Blue vinyl\nWants a sign\n2 m, gold"),
     confirmDialog(), // with the time and the note of the first one
     {
         content: "the button has the number of the new order",
@@ -379,6 +434,79 @@ addTour("shop_work_order_old_receipt", () => [
     see(`.o_notification:contains("There is nothing to make on this receipt")`),
     findReceipt("Receipt Number", "00099-001-0004", "00099-001-0004"),
     see(`.ticket-screen:not(:has(.wo-receipt-button)) .control-buttons`),
+]);
+
+// ----- everything the customer owes (the shop's request of 31/12/2026) -------------
+
+const OWED = "Total owed by the customer";
+const debtOnReceipt = (amount) => see(`.receipt-screen .pos-receipt .wo-receipt-due:contains("${OWED}"):contains("${amount}")`);
+const noDebtOnReceipt = () => see(`.receipt-screen .pos-receipt:contains("Plain Card"):not(:has(.wo-receipt-due))`);
+const debtOnPaper = (amount) => see(`body[data-receipt*="${OWED}"][data-receipt*="${amount}"]`);
+const forgetPaper = () => ({
+    content: "forget the last paper", trigger: "body", run: () => delete document.body.dataset.receipt,
+});
+
+/* The customer owes 7 from before. The receipt says everything that is owed, at the sale and when it is printed again. */
+addTour("shop_work_order_receipt_balance", () => [
+    openRegister(),
+    keepReceipt(),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    payAs("Tour Customer", "On the account"),
+    debtOnReceipt("17.00"), // 17.00 or 17.000, by the currency
+    click(".receipt-screen .button.print"),
+    debtOnPaper("17.00"),
+    ReceiptScreen.clickNextOrder(),
+    ProductScreen.clickDisplayedProduct("Sticker Sheet"),
+    ProductScreen.clickDisplayedProduct("Sticker Sheet"),
+    payAs("Tour Customer", "On the account"),
+    dialogButton("No"), // no work order for the stickers
+    debtOnReceipt("37.00"),
+    ReceiptScreen.clickNextOrder(),
+    // The first receipt again: what is owed now, not what was owed then.
+    forgetPaper(),
+    Chrome.clickMenuOption("Orders"),
+    TicketScreen.selectFilter("Paid"),
+    TicketScreen.selectOrderByPrice("10.00"),
+    TicketScreen.clickControlButton("Print Receipt"),
+    debtOnPaper("37.00"),
+    // The server cannot be asked: no amount is better than an old one. The receipt is printed all the same.
+    forgetPaper(),
+    {
+        content: "the connection is lost",
+        trigger: "body",
+        run: () => {
+            window.posmodel.data.read = () => Promise.reject(new Error("no connection"));
+        },
+    },
+    TicketScreen.clickControlButton("Print Receipt"),
+    see(`body[data-receipt*="Plain Card"]:not([data-receipt*="${OWED}"])`),
+]);
+
+/* The till prints by itself and goes on with the next sale at once. */
+addTour("shop_work_order_receipt_balance_auto", () => [
+    openRegister(),
+    keepReceipt(),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    payAs("Tour Customer", "On the account"),
+    ProductScreen.isShown(),
+    see(`body[data-receipt*="Plain Card"]`),
+    debtOnPaper("17.00"),
+    forgetPaper(),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    payAs("Paid Customer"),
+    see(`body[data-receipt*="Plain Card"]:not([data-receipt*="${OWED}"])`),
+]);
+
+/* Nothing is owed: nothing is said. */
+addTour("shop_work_order_receipt_nothing_owed", () => [
+    openRegister(),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    payAs("Paid Customer"),
+    noDebtOnReceipt(),
+    ReceiptScreen.clickNextOrder(),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    pay(), // without a customer
+    noDebtOnReceipt(),
 ]);
 
 // ----- criterion 5: the reminder, answered No -------------------------------
@@ -431,15 +559,26 @@ addTour("shop_work_order_convert", () => [
     see(`${ACTIVE} .alert:contains("Choose a time in the future.")`),
     quickTime("Tomorrow 10 AM"),
     dialogButton("Save"),
+    // The customer calls again: what was written the first time was lost (the shop's request of 28/12/2026).
+    see(`body:not(:has(.modal))`),
+    showControlButtons(),
+    click(".wo-followup-button"),
+    edit(`${ACTIVE} input[type="tel"]`, "39998877"),
+    edit(`${ACTIVE} textarea`, "Matt, 5 x 5 cm"),
+    quickTime("Tomorrow 10 AM"),
+    dialogButton("Save"),
+    see(`body:not(:has(.modal))`),
     click(".shop-work-orders-button"),
     dialogButton("Follow-ups"),
-    see(`${ACTIVE} .wo-followup-card:contains("+97339998877"):contains("200 stickers for Sunday")`),
+    see(`${ACTIVE} .wo-followup-card:contains("+97339998877"):contains("200 stickers for Sunday"):contains("Matt")`),
     click(`${ACTIVE} .card:contains("+97339998877") button:contains("Convert to Order")`),
     ProductScreen.customerIsSelected("+97339998877"),
     ProductScreen.clickDisplayedProduct("Plain Card"),
+    ProductScreen.addCustomerNote("Round corners"),
     showControlButtons(),
     click(".wo-work-order-button"),
-    see(`${ACTIVE} textarea:value("200 stickers for Sunday")`),
+    noteIs("200 stickers for Sunday\nMatt, 5 x 5 cm"),
+    see(`${ACTIVE}:not(:has(.wo-followup-words))`), // the note has them already
     closeDialog(),
     // Paid without a pickup time: the POS asks for it instead of losing the work order.
     pay(),
@@ -460,6 +599,26 @@ addTour("shop_work_order_close_card", () => [
     click(`${ACTIVE} .modal-footer .btn-primary`),
     payAs("Tour Customer"),
     see(`${ACTIVE} .modal-body:contains("This customer has an open follow-up. Close it as won?")`),
+    dialogButton("Yes"),
+    ReceiptScreen.receiptIsThere(),
+    see(`body:not(:has(.modal))`),
+]);
+
+/* The customer is chosen first: the dialog shows the words of the open follow-up. The cashier wrote what the
+   workshop needs, and "Yes" at the payment does not add them again (the shop's request of 28/12/2026). */
+addTour("shop_work_order_followup_words", () => [
+    openRegister(),
+    chooseCustomer("Tour Customer", ProductScreen),
+    ProductScreen.customerIsSelected("Tour Customer"),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    showControlButtons(),
+    click(".wo-work-order-button"),
+    see(`${ACTIVE} .wo-followup-words:contains("This customer has an open follow-up"):contains("Wants a sign")`),
+    edit(`${ACTIVE} #wo_note_text`, "Small sign, white"),
+    quickTime("Tomorrow 10 AM"),
+    confirmDialog(),
+    pay(),
+    see(`${ACTIVE} .modal-body:contains("Close it as won?")`),
     dialogButton("Yes"),
     ReceiptScreen.receiptIsThere(),
     see(`body:not(:has(.modal))`),
@@ -523,6 +682,15 @@ addTour("shop_work_order_delivery_later", () => [
 
 // ----- order details (spec 7.4) ----------------------------------------------
 
+/** On the screen with its two lines, and named. */
+const customerNoteIn = (part, words = "50 x 30 cm\nwhite, 3 mm") => ({
+    content: `the Customer Note is in ${part}`,
+    trigger: `${ACTIVE} ${part} .wo-customer-note:contains("Customer Note:")`,
+    run: () => {
+        const note = document.querySelector(`${ACTIVE} ${part} .wo-customer-note`).innerText.trim();
+        expectTrue(`the note is ${JSON.stringify(note)}`, note.endsWith(words));
+    },
+});
 const openFromTab = (tab, text) => [
     click(".shop-work-orders-button"),
     dialogButton(tab),
@@ -592,6 +760,8 @@ addTour("shop_work_order_routes", () => [
     // What the customer asked to change, and what was written on the order, are in front of the designer.
     see(`${ACTIVE} .wo-change-request:contains("Darker colour")`),
     see(`${ACTIVE} .wo-notes:contains("Customer prefers blue")`),
+    // And the Customer Note of the product, each line in its place (the shop's request of 28/12/2026).
+    customerNoteIn(".wo-details-order"),
     // The customer's number has a Copy button (the shop's request of 19/12/2026).
     {
         content: "keep what is copied, instead of the system clipboard",
@@ -608,6 +778,7 @@ addTour("shop_work_order_routes", () => [
     see(`body[data-copied*="1112222"]`),
     approveDesign(),
     see(`${ACTIVE} .wo-item-sold:contains("Plain Card")`),
+    customerNoteIn(".wo-send"),
     see(`${ACTIVE} .wo-send:not(:has(.wo-item-name, .wo-item-qty))`),
     see(`${ACTIVE} .wo-item:not(:has(.wo-item-delete))`), // what was sold is not deleted either
     see(`${ACTIVE} .wo-send:not(:has(.wo-add-item))`), // nor added to
@@ -646,6 +817,18 @@ addTour("shop_work_order_routes", () => [
     see(`body[data-ticket*="Route 2: [CO2 Laser]"]`),
     // A backslash is doubled in a CSS string, so four here.
     see(`body[data-ticket*="CO2 Laser: Z:\\\\jobs\\\\cut.dxf"]`),
+    {
+        content: "the Customer Note is on the ticket, under its product",
+        trigger: "body",
+        run: () => {
+            const { ticket } = document.body.dataset;
+            const places = ["Plain Card", "Customer Note:", "50 x 30 cm\nwhite, 3 mm", "Route 1"].map(
+                (words) => ticket.indexOf(words));
+            expectTrue(`in this order: ${ticket}`,
+                places.every((place, index) => place > (index ? places[index - 1] : -1)));
+        },
+    },
+    customerNoteIn(".wo-in-workshop"),
 ]);
 
 const pathIs = (value) => ({
@@ -748,6 +931,7 @@ addTour("shop_work_order_partial", () => [
     openFromTab("In Workshop", "Tour Customer"),
     dialogButton("Partial Pickup"),
     see(`${ACTIVE} .wo-partial input:checked`), // what is finished is ticked already
+    customerNoteIn(".wo-partial"), // which one of the same product (the shop's request of 28/12/2026)
     click(`${ACTIVE} .wo-partial .btn-success`),
     see(`${ACTIVE} .badge:contains("Picked up")`),
     see(`${ACTIVE}:not(:has(.wo-partial-button))`), // nothing else is finished
@@ -760,6 +944,71 @@ addTour("shop_work_order_owed", () => [
     dialogButton("Shelf 1"),
     see(`${ACTIVE}:not(:has(button:contains("Picked Up")))`),
 ]);
+
+/* The shop's request of 31/12/2026: the card had only the part of this order. The customer of the door sign owes 27, of
+   which 20 for it; the one of the gift box owes 12.5, all of it for this order. */
+addTour("shop_work_order_whole_amount", () => {
+    const owes = (place, total, part) => [
+        see(`${place} .wo-customer-due:contains("Total owed by the customer"):contains("${total}")`),
+        part ? see(`${place} .wo-this-order-due:contains("From this order"):contains("${part}")`)
+            : see(`${place}:not(:has(.wo-this-order-due))`),
+    ];
+    const card = (item) => `${ACTIVE} .wo-order-card:contains("${item}")`;
+    return [
+        openRegister(),
+        click(".shop-work-orders-button"),
+        owes(card("Door sign"), "27.00", "20.00"),
+        owes(card("Gift box"), "12.50"),
+        see(`${card("Name badge")}:not(:has(.wo-customer-due)):not(:has(.wo-this-order-due))`),
+        click(card("Door sign")),
+        stateIs("design"),
+        owes(`${ACTIVE} .modal-body`, "27.00", "20.00"),
+        // Nothing to alert the workshop about before it has the order.
+        see(`${ACTIVE}:not(:has(.wo-alert-workshop))`),
+    ];
+});
+
+const VIOLET = "rgb(106, 27, 154)";
+
+/* The shop's request of 31/12/2026: one press, and the workshop sees and hears it. */
+addTour("shop_work_order_alert_workshop", () => {
+    const chip = `${ACTIVE} .wo-order-card:contains("Tour Customer") .wo-chip-call`;
+    const alerted = `${ACTIVE} .wo-workshop-alert:contains("The workshop was alerted at"):contains("M.")`;
+    return [
+        openRegister(),
+        openFromTab("In Workshop", "Tour Customer"),
+        {
+            content: "the button is in sight as soon as the order is open",
+            trigger: `${ACTIVE} .wo-alert-workshop:contains("Alert Workshop")`,
+            run: ({ anchor }) => {
+                const [button, area] = [anchor, anchor.closest(".modal-body")].map((part) => part.getBoundingClientRect());
+                expectTrue("inside the dialog", button.top >= area.top && button.bottom <= area.bottom + 1);
+                anchor.click();
+                anchor.click(); // a double tap is one tap
+            },
+        },
+        see(alerted),
+        see(`${ACTIVE} .wo-alert-workshop:contains("Alert Again")`),
+        click(`${ACTIVE} .modal-footer button:contains("Back")`),
+        {
+            content: "the list says it too",
+            trigger: `${chip}:contains("Workshop alerted")`,
+            run: ({ anchor }) => {
+                const style = getComputedStyle(anchor);
+                expectTrue(`white on violet: ${style.color} on ${style.backgroundColor}`,
+                    style.backgroundColor === VIOLET && style.color === WHITE);
+            },
+        },
+        click(chip),
+        dialogButton("Remove Alert"),
+        see(`${ACTIVE}:not(:has(.wo-workshop-alert)) .wo-alert-workshop:contains("Alert Workshop")`),
+        click(`${ACTIVE} .modal-footer button:contains("Back")`),
+        see(`${ACTIVE} .modal-body:not(:has(.wo-chip-call)) .wo-order-card:contains("Tour Customer")`),
+        click(`${ACTIVE} .wo-order-card:contains("Tour Customer")`),
+        dialogButton("Alert Workshop"),
+        see(alerted),
+    ];
+});
 
 addTour("shop_work_order_ready", () => [
     openRegister(),
@@ -791,6 +1040,8 @@ addTour("shop_work_order_delivery_path", () => [
     see(`${ACTIVE} .wo-stage[data-stage="delivery"] + .wo-stage[data-stage="followups"]`),
     dialogButton("Delivery"),
     click(`${ACTIVE} .wo-order-card:contains("Tour Customer")`),
+    // The address, written on the delivery as its Customer Note (the shop's request of 28/12/2026).
+    customerNoteIn(".wo-details-order .wo-delivery-note", "House 12, road 34\nblock 567"),
     dialogButton("Shelf 1"),
     dialogButton("Schedule Delivery"),
     confirmTime(),
@@ -843,6 +1094,10 @@ const ordersButtonFits = () => ({
         expectTrue("the button is inside the bar", button.top >= bar.top && button.bottom <= bar.bottom);
         expectTrue("icon inside the button", icon.top >= button.top && icon.bottom <= button.bottom);
         expectTrue("one line", badge.top < icon.bottom && icon.top < badge.bottom);
+        for (const part of document.querySelectorAll(".shop-work-orders-button > *")) {
+            const { left, right } = part.getBoundingClientRect();
+            expectTrue(`inside the button: ${part.className}`, left >= button.left && right <= button.right);
+        }
     },
 });
 
@@ -942,8 +1197,213 @@ addTour("shop_work_order_panel", () => [
     see(PANEL),
 ]);
 
+// ----- urgent orders (the shop's request of 29/12/2026) ------------------------------
+
+const RED = "rgb(213, 0, 0)";
+const WHITE = "rgb(255, 255, 255)";
+const BLACK = "rgb(0, 0, 0)";
+const cardOf = (item) => `${PANEL} .wo-order-card:contains("${item}")`;
+
+/** A small yellow word among the other words of the card was not seen. */
+const bandAcross = (item) => ({
+    content: `the band is across the top of the card of ${item}`,
+    trigger: `${cardOf(item)} .wo-urgent-band:contains("Urgent")`,
+    run: ({ anchor }) => {
+        const card = anchor.closest(".wo-order-card");
+        const [band, box] = [anchor, card].map((part) => part.getBoundingClientRect());
+        const [style, name] = [anchor, card.querySelector(".wo-entry-title")].map((part) => getComputedStyle(part));
+        expectTrue(`as wide as the card: ${band.width} of ${box.width}`, band.width >= card.clientWidth - 1);
+        expectTrue("above everything on the card", band.top - box.top <= 4);
+        expectTrue("white on red", style.backgroundColor === RED && style.color === WHITE);
+        expectTrue("at least as large as the customer's name", parseFloat(style.fontSize) >= parseFloat(name.fontSize));
+    },
+});
+
+/** Runs a check with the rules for paper, which the browser uses only while it prints. Odoo's own rules make every
+ *  background on a receipt transparent and every text black. */
+function onPaper(check) {
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
+        .filter((rule) => rule instanceof CSSMediaRule && rule.media.mediaText === "print")
+        .flatMap((rule) => [...rule.cssRules]).map((rule) => rule.cssText);
+    expectTrue("Odoo has rules for a receipt on paper", rules.some((rule) => rule.includes(".pos-receipt")));
+    const paper = document.createElement("style");
+    paper.textContent = rules.join("\n");
+    document.head.append(paper);
+    try {
+        check();
+    } finally {
+        paper.remove();
+    }
+}
+
+const isRed = (trigger) => ({
+    content: `white on red: ${trigger}`,
+    trigger,
+    run: async ({ anchor }) => {
+        const style = getComputedStyle(anchor); // a live object: Odoo's buttons change their colour slowly
+        for (let i = 0; i < 40 && style.backgroundColor !== RED; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        expectTrue(`${style.color} on ${style.backgroundColor}`, style.backgroundColor === RED && style.color === WHITE);
+    },
+});
+
+/* The cashier marks the order while selling. The mark says that it is on, and so does the button of this sale. */
+addTour("shop_work_order_mark_urgent", () => [
+    openRegister(),
+    ProductScreen.clickDisplayedProduct("Plain Card"),
+    click(".wo-work-order-button"),
+    quickTime("Tomorrow 10 AM"),
+    see(`${ACTIVE} .wo-urgent-check:contains("Urgent"):not(.wo-urgent-on)`),
+    click(`${ACTIVE} #wo_urgent_check`),
+    isRed(`${ACTIVE} .wo-urgent-check`),
+    click(`${ACTIVE} .modal-footer .btn-primary`),
+    isRed(`.wo-work-order-button:contains("Tomorrow 10:00 AM")`),
+    payAs("Tour Customer"),
+    ReceiptScreen.clickNextOrder(),
+    bandAcross("Plain Card"),
+    // The next sale starts without it.
+    see(`.wo-work-order-button.btn-light:not(.wo-urgent-on)`),
+]);
+
+const notUrgent = (item) => [
+    click(cardOf(item)),
+    dialogButton("Not urgent"),
+    see(`${ACTIVE} button:contains("Mark urgent")`),
+    click(`${ACTIVE} .modal-footer button:contains("Back")`),
+];
+
+/* Marked urgent: one in design, one in the workshop, a delivery that is ready, and two that nobody has to hurry for any
+ * more: one is on the shelf, the other left the shop long ago. */
+addTour("shop_work_order_urgent", () => [
+    openRegister(),
+    bandAcross("Door sign"),
+    bandAcross("Window letters"),
+    bandAcross("Gift box"),
+    see(`${cardOf("Shelf sign")}:contains("Urgent"):not(:has(.wo-urgent-band))`),
+    see(`${cardOf("Name badge")}:not(:has(.wo-urgent-band)):not(:contains("Urgent"))`),
+    // The button says the number only while the list is hidden.
+    see(`.shop-work-orders-button:not(:has(.wo-urgent-badge))`),
+    click(".shop-work-orders-button"),
+    see(`.shop-work-orders-button .wo-urgent-badge:contains("3")`),
+    click(".shop-work-orders-button"),
+    // Above the list, always in sight: how many there are. A tap shows them alone, the first to be picked up first.
+    click(`${PANEL} .wo-urgent-bar:contains("Urgent orders"):contains("3")`),
+    see(`${PANEL}:not(:contains("Name badge")) .wo-order-card:eq(0):contains("Window letters"):contains("In Workshop")`),
+    see(`${PANEL} .wo-order-card:eq(1):contains("Door sign"):contains("Awaiting Design")`),
+    see(`${PANEL}:not(:contains("Shelf sign")) .wo-order-card:eq(2):contains("Gift box"):contains("Ready")`),
+    // A second tap brings the whole list back.
+    click(`${PANEL} .wo-urgent-bar[aria-pressed="true"]`),
+    see(`${PANEL} .wo-order-card:contains("Name badge")`),
+    click(`${PANEL} .wo-urgent-bar[aria-pressed="false"]`),
+    see(`${PANEL}:not(:contains("Name badge")) .wo-order-card:contains("Window letters")`),
+    {
+        content: "nothing on the cards is cut",
+        trigger: `${PANEL} .wo-order-card`,
+        run: () => {
+            for (const card of document.querySelectorAll(`${PANEL} .card`)) {
+                expectTrue(`no cut text in: ${card.textContent}`, card.scrollWidth <= card.clientWidth + 1);
+            }
+        },
+    },
+    // The order itself: the title bar.
+    click(cardOf("Window letters")),
+    stateIs("workshop"),
+    {
+        content: "the title bar is red and says it",
+        trigger: `${ACTIVE} .modal-title:contains("Urgent"):contains("WO-"):contains("Tour Customer")`,
+        run: ({ anchor }) => {
+            expectTrue("white", getComputedStyle(anchor).color === WHITE);
+            expectTrue("on red", getComputedStyle(anchor.closest(".modal-header")).backgroundColor === RED);
+        },
+    },
+    {
+        content: "check the ticket instead of opening the browser's print dialog",
+        trigger: "body",
+        run: () => {
+            window.print = () => onPaper(() => {
+                const ticket = document.querySelector(".render-container .wo-ticket");
+                const mark = ticket.querySelector(".wo-ticket-urgent");
+                const style = getComputedStyle(mark);
+                expectTrue("the first thing on the ticket", ticket.textContent.trim().startsWith("URGENT"));
+                expectTrue("white on black", style.backgroundColor === BLACK && style.color === WHITE);
+                expectTrue("also when the browser prints no backgrounds", style.printColorAdjust === "exact");
+                expectTrue("the largest text on it", [...ticket.querySelectorAll("*")].every((part) =>
+                    part === mark || parseFloat(getComputedStyle(part).fontSize) < parseFloat(style.fontSize)));
+                document.body.dataset.ticketChecked = "yes";
+            });
+        },
+    },
+    dialogButton("Reprint Ticket"),
+    see("body[data-ticket-checked]"),
+    dialogButton("Not urgent"),
+    {
+        content: "an order that can wait looks like the others",
+        trigger: `${ACTIVE} .modal-title:contains("WO-"):not(:contains("Urgent"))`,
+        run: ({ anchor }) => {
+            expectTrue("no red", getComputedStyle(anchor.closest(".modal-header")).backgroundColor !== RED);
+        },
+    },
+    click(`${ACTIVE} .modal-footer button:contains("Back")`),
+    see(`${PANEL}:not(:contains("Window letters")) .wo-urgent-bar:contains("2")`),
+    notUrgent("Door sign"),
+    notUrgent("Gift box"),
+    // The last one: the list says so, and the bar is not there for nothing.
+    see(`${PANEL}:not(:has(.wo-order-card)) .wo-empty:contains("No orders here.")`),
+    click(`${PANEL} .wo-stage[data-stage="all"]`),
+    see(`${PANEL}:not(:has(.wo-urgent-band)) .wo-order-card:contains("Door sign")`),
+    // It left the shop: nobody has to hurry any more.
+    edit(`${PANEL} input[type="search"]`, "1112222"),
+    click(`${PANEL} input[type="search"] + button`),
+    see(`${PANEL} .wo-section[data-section="finished"] .wo-order-card:contains("Old banner"):contains("Urgent"):not(:has(.wo-urgent-band))`),
+    click(cardOf("Old banner")),
+    stateIs("done"),
+    see(`${ACTIVE} .modal-title:contains("WO-"):not(:contains("Urgent"))`),
+]);
+
+// ----- the middle of the paper (the shop's request of 29/12/2026) --------------------
+
+/* Prints a receipt and a ticket with the buttons of the till, and keeps both on the page: only a file that the browser
+ * prints shows where they are on the paper, and tests/test_paper.py makes it after the tour. */
+const printBoth = (t) => [
+    {
+        content: "keep what is printed instead of opening the browser's print dialog",
+        trigger: "body",
+        run: () => {
+            window.woPapers = {};
+            window.print = () => {
+                const paper = document.querySelector(".render-container").firstElementChild;
+                const name = paper.matches(".wo-ticket") ? "ticket" : "receipt";
+                if (name === "ticket") {
+                    expectTrue("nothing is cut on the ticket", paper.scrollWidth <= paper.clientWidth);
+                    const words = document.createRange();
+                    words.selectNodeContents(paper.querySelector(".wo-ticket-item"));
+                    const [line, sheet] = [words, paper].map((part) => part.getBoundingClientRect());
+                    const [left, right] = [line.left - sheet.left, sheet.right - line.right];
+                    expectTrue(`the words are in the middle: ${left} and ${right}`, Math.abs(left - right) < 2);
+                }
+                window.woPapers[name] = paper;
+                document.body.classList.add(`printed-${name}`);
+            };
+        },
+    },
+    workOrderSale(t),
+    click(".receipt-screen .button.print"),
+    see("body.printed-receipt"),
+    ReceiptScreen.clickNextOrder(),
+    click(".shop-work-orders-button"),
+    click(`${ACTIVE} .wo-order-card:contains("Door sign")`),
+    dialogButton(t.reprint),
+    see("body.printed-ticket"),
+];
+
+addTour("shop_work_order_paper", () => printBoth(ENGLISH));
+addTour("shop_work_order_paper_ar", () => printBoth(ARABIC));
+
 addTour("shop_work_order_laptop", () => [
     openRegister(),
+    // The list is behind the button here, so the button says that one is urgent (the shop's request of 29/12/2026).
+    see(`.shop-work-orders-button .wo-urgent-badge:contains("1")`),
     ordersButtonFits(),
     see(`.product-screen:not(:has(.wo-orders-panel))`),
     click(".shop-work-orders-button"),
@@ -982,6 +1442,8 @@ addTour("shop_work_order_laptop", () => [
     dialogTitle("No reply"),
     dialogButton("Phone switched off"),
     click(`${ACTIVE} .modal-footer .btn-primary`),
+    // Nobody chose the time of the next call: it is said (the shop's request of 31/12/2026, about closed days).
+    see(`.o_notification:contains("No reply recorded."):contains("Next follow-up: Tomorrow 10:00 AM")`),
     see(`.modal .wo-followup-card:contains("Wants a sign"):contains("No reply: Phone switched off")`),
     click(`${ACTIVE} .modal-footer button:contains("Back")`),
     see(`body:not(:has(.modal))`),

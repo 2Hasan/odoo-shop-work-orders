@@ -21,6 +21,13 @@
                     </button>
                 </t>
             </div>
+            <!-- Also when the last of them is not urgent any more, while they are the ones on the screen. -->
+            <button t-if="urgentOrders.length or onlyUrgent" class="btn wo-urgent-bar" t-on-click="toggleUrgent"
+                    t-att-aria-pressed="onlyUrgent ? 'true' : 'false'">
+                <i class="fa fa-bolt"/> <span>Urgent orders</span>
+                <span class="wo-urgent-count" t-esc="urgentOrders.length"/>
+                <i t-if="onlyUrgent" class="fa fa-times"/>
+            </button>
 
             <div class="wo-sections">
                 <div t-if="missingText" class="alert alert-info mb-0" role="status" t-esc="missingText"/>

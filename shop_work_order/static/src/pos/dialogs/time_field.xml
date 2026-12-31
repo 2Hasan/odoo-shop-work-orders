@@ -10,8 +10,8 @@
                 </t>
             </div>
             <div t-if="chosen" class="wo-chosen-time"><i class="fa fa-fw fa-clock-o"/> <t t-esc="chosen"/></div>
-            <div t-if="state.moved" class="alert alert-info mb-0" role="status">The shop is closed then. This is the next time it opens.</div>
-            <div t-if="state.outsideHours" class="alert alert-warning mb-0" role="status">This time is outside shop hours.</div>
+            <div t-if="state.moved" class="alert alert-info mb-0" role="status" t-esc="state.moved"/>
+            <div t-if="state.warning" class="alert alert-warning mb-0" role="status" t-esc="state.warning"/>
             <div t-if="state.error" class="alert alert-danger mb-0" role="alert"><t t-esc="state.error"/></div>
         </div>
     </t>

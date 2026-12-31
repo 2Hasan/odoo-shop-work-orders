@@ -24,6 +24,10 @@ export class OrderButtons extends Component {
         return Boolean(this.pos.get_order()?.wo_requested);
     }
 
+    get urgent() {
+        return this.isRequested && this.pos.get_order().wo_urgent;
+    }
+
     get label() {
         const order = this.pos.get_order();
         const pickup = order?.wo_requested && formatDay(order.wo_pickup_datetime);

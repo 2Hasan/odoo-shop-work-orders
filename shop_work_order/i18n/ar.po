@@ -193,6 +193,12 @@ msgid "Add route"
 msgstr "إضافة مسار عمل"
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.xml:0
+msgid "Add to the note"
+msgstr "إضافة إلى الملاحظة"
+
+#. module: shop_work_order
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
 msgid "Agree on delivery time with the customer"
@@ -206,22 +212,34 @@ msgid "Agreed delivery time"
 msgstr "موعد التوصيل المتفق عليه"
 
 #. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
-msgid "All"
-msgstr "الكل"
-
-#. module: shop_work_order
-#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__amount_due
-msgid "Amount due"
-msgstr "مبلغ مستحق"
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "Alert"
+msgstr "تنبيه"
 
 #. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
-#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
-msgid "Amount due:"
-msgstr "مبلغ مستحق:"
+msgid "Alert Again"
+msgstr "تنبيه مرة أخرى"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+msgid "Alert Workshop"
+msgstr "تنبيه الورشة"
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "Alert from the cashier"
+msgstr "تنبيه من الكاشير"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "All"
+msgstr "الكل"
 
 #. module: shop_work_order
 #: model:ir.model.fields,help:shop_work_order.field_shop_work_step__route
@@ -349,6 +367,8 @@ msgstr "ليزر CO2"
 
 #. module: shop_work_order
 #. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_create_wizard_form
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
@@ -662,6 +682,19 @@ msgid "Customer Approved"
 msgstr "وافق العميل"
 
 #. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_item__customer_note
+msgid "Customer Note"
+msgstr "ملاحظة العميل"
+
+#. module: shop_work_order
+#. odoo-javascript
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+#: code:addons/shop_work_order/static/src/pos/customer_note.xml:0
+msgid "Customer Note:"
+msgstr "ملاحظة العميل:"
+
+#. module: shop_work_order
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
 msgid "Customer approved — send to the workshop"
@@ -756,6 +789,11 @@ msgstr "توصيل"
 #: code:addons/shop_work_order/models/alerts.py:0
 msgid "Delivery late"
 msgstr "التوصيل متأخر"
+
+#. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__delivery_note
+msgid "Delivery note"
+msgstr "ملاحظة التوصيل"
 
 #. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__delivery_only
@@ -1041,6 +1079,17 @@ msgid "For"
 msgstr "مخصص لـ"
 
 #. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__amount_due
+msgid "From this order"
+msgstr "من هذا الطلب"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
+msgid "From this order:"
+msgstr "من هذا الطلب:"
+
+#. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_device__display_only
 msgid "General Display"
 msgstr "شاشة العرض العام"
@@ -1170,12 +1219,6 @@ msgstr "بعد 3 ساعات"
 #: model:ir.model.fields.selection,name:shop_work_order.selection__shop_work_order__state__workshop
 msgid "In Workshop"
 msgstr "في الورشة"
-
-#. module: shop_work_order
-#. odoo-python
-#: code:addons/shop_work_order/controllers/station.py:0
-msgid "In parallel with"
-msgstr "بالتوازي مع"
 
 #. module: shop_work_order
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_create_wizard__invoice_id
@@ -1474,6 +1517,12 @@ msgstr "المتابعة التالية"
 
 #. module: shop_work_order
 #. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
+msgid "Next follow-up: %s."
+msgstr "المتابعة التالية: %s."
+
+#. module: shop_work_order
+#. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/ask.js:0
 msgid "No"
 msgstr "لا"
@@ -1488,6 +1537,7 @@ msgstr "لا يوجد اتصال بالخادم. حاول مرة أخرى بعد
 #. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/models/alerts.py:0
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
 msgid "No customer"
 msgstr "بدون عميل"
@@ -2036,6 +2086,12 @@ msgid "Reminder product sold without a work order"
 msgstr "منتج يحتاج أمر عمل بيع دون أمر عمل"
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
+msgid "Remove Alert"
+msgstr "إلغاء التنبيه"
+
+#. module: shop_work_order
 #: model:ir.ui.menu,name:shop_work_order.menu_shop_work_reports
 msgid "Reports"
 msgstr "التقارير"
@@ -2225,6 +2281,12 @@ msgid "Select which order this delivery is for"
 msgstr "حدّد الطلب المراد توصيله"
 
 #. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "Send"
+msgstr "إرسال"
+
+#. module: shop_work_order
 #. odoo-javascript
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
@@ -2368,6 +2430,8 @@ msgid "Shop Work Orders: safety net"
 msgstr "أوامر العمل: شبكة الأمان"
 
 #. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/shop_hours.py:0
 #: model:ir.model.fields,field_description:shop_work_order.field_res_config_settings__wo_shop_calendar_id
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Shop hours"
@@ -2605,8 +2669,20 @@ msgid "The pickup time must be in the future."
 msgstr "يجب أن يكون موعد الاستلام في المستقبل."
 
 #. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/time_field.xml:0
+#. odoo-python
+#: code:addons/shop_work_order/models/shop_hours.py:0
+msgid "The shop is closed on %s."
+msgstr "المحل مغلق يوم %s."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
+msgid "The shop is closed on %s. This is the next time it opens."
+msgstr "المحل مغلق يوم %s. هذا أول وقت يفتح فيه."
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/models/pos_service.py:0
 msgid "The shop is closed then. This is the next time it opens."
 msgstr "المحل مغلق في ذلك الوقت. هذا أول وقت يفتح فيه."
 
@@ -2624,6 +2700,18 @@ msgstr "تعذّرت قراءة إعدادات أوامر العمل: نقطة �
 
 #. module: shop_work_order
 #. odoo-python
+#: code:addons/shop_work_order/models/work_order.py:0
+msgid "The workshop can be alerted only about an order that it has."
+msgstr "لا يمكن تنبيه الورشة إلا عن طلب موجود لديها."
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
+msgid "The workshop was alerted at %s."
+msgstr "آخر تنبيه للورشة: %s."
+
+#. module: shop_work_order
+#. odoo-python
 #: code:addons/shop_work_order/models/pos_service.py:0
 msgid "There is nothing to make on this receipt: its products were refunded, or it has only a delivery."
 msgstr "لا يوجد في هذا الإيصال ما يُنفَّذ: أُرجعت منتجاته، أو فيه توصيل فقط."
@@ -2633,6 +2721,12 @@ msgstr "لا يوجد في هذا الإيصال ما يُنفَّذ: أُرجع
 #: code:addons/shop_work_order/static/src/pos/payment/payment_patch.js:0
 msgid "This customer has an open follow-up. Close it as won?"
 msgstr "لدى هذا العميل متابعة مفتوحة، هل تريد إغلاقها كطلب ناجح؟"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.xml:0
+msgid "This customer has an open follow-up:"
+msgstr "لدى هذا العميل متابعة مفتوحة:"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -2701,8 +2795,8 @@ msgid "This step is not ready yet."
 msgstr "هذه الخطوة ليست جاهزة بعد."
 
 #. module: shop_work_order
-#. odoo-javascript
-#: code:addons/shop_work_order/static/src/pos/dialogs/time_field.xml:0
+#. odoo-python
+#: code:addons/shop_work_order/models/shop_hours.py:0
 msgid "This time is outside shop hours."
 msgstr "هذا الوقت خارج ساعات عمل المحل."
 
@@ -2763,6 +2857,20 @@ msgid "Tomorrow 10 AM"
 msgstr "غداً الساعة 10 صباحاً"
 
 #. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/receipt/receipt_patch.xml:0
+#: model:ir.model.fields,field_description:shop_work_order.field_pos_order__wo_customer_due
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__customer_due
+msgid "Total owed by the customer"
+msgstr "المبلغ الكامل على العميل"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
+msgid "Total owed by the customer:"
+msgstr "المبلغ الكامل على العميل:"
+
+#. module: shop_work_order
 #: model:ir.model.fields,help:shop_work_order.field_shop_work_order__activity_exception_decoration
 msgid "Type of the exception activity on record."
 msgstr "نوع نشاط الاستثناء المسجّل."
@@ -2811,15 +2919,29 @@ msgstr "الأولوية"
 #. odoo-javascript
 #. odoo-python
 #: code:addons/shop_work_order/controllers/station.py:0
+#: code:addons/shop_work_order/models/work_order.py:0
+#: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.js:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/order_details_popup.xml:0
 #: code:addons/shop_work_order/static/src/pos/dialogs/work_order_popup.xml:0
 #: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_create_wizard__urgent
 #: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__urgent
-#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_kanban
+#: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_form
 #: model_terms:ir.ui.view,arch_db:shop_work_order.view_shop_work_order_search
 msgid "Urgent"
 msgstr "عاجل"
+
+#. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__urgent_label
+msgid "Urgent label"
+msgstr "علامة «عاجل»"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/navbar/orders_button.xml:0
+#: code:addons/shop_work_order/static/src/pos/orders/orders_list.xml:0
+msgid "Urgent orders"
+msgstr "الطلبات العاجلة"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -2890,6 +3012,12 @@ msgstr "ماذا يريد العميل، وما السعر الذي أُبلغ �
 #: code:addons/shop_work_order/static/src/pos/orders/orders_list.js:0
 msgid "What happened? (optional)"
 msgstr "ماذا حدث؟ (اختياري)"
+
+#. module: shop_work_order
+#. odoo-python
+#: code:addons/shop_work_order/controllers/station.py:0
+msgid "What is the problem?"
+msgstr "ما المشكلة؟"
 
 #. module: shop_work_order
 #. odoo-javascript
@@ -3014,6 +3142,17 @@ msgstr "تُستلم أوامر عمل هذا العميل أو تُرسل لل�
 #: model_terms:ir.ui.view,arch_db:shop_work_order.res_config_settings_view_form
 msgid "Workshop"
 msgstr "الورشة"
+
+#. module: shop_work_order
+#: model:ir.model.fields,field_description:shop_work_order.field_shop_work_order__workshop_alert_at
+msgid "Workshop alerted at"
+msgstr "وقت تنبيه الورشة"
+
+#. module: shop_work_order
+#. odoo-javascript
+#: code:addons/shop_work_order/static/src/pos/orders/order_card.xml:0
+msgid "Workshop alerted:"
+msgstr "تم تنبيه الورشة:"
 
 #. module: shop_work_order
 #: model:ir.model,name:shop_work_order.model_shop_work_device

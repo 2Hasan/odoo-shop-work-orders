@@ -37,8 +37,18 @@ class ShopWorkItem(models.Model):
                                      'item_id', 'line_id', string='Sales lines', copy=False)
     invoice_line_ids = fields.Many2many('account.move.line', 'shop_work_item_invoice_line_rel',
                                         'item_id', 'line_id', string='Invoice lines', copy=False)
+    # What the cashier wrote with Odoo's Customer Note button (the shop's request of 28/12/2026). Read from the
+    # receipt, not stored: the orders made before that show it too.
+    customer_note = fields.Text(compute='_compute_customer_note', compute_sudo=True)
     step_ids = fields.One2many('shop.work.step', 'item_id', string='Steps')
     progress = fields.Char(compute='_compute_progress')
+
+    @api.depends('pos_line_ids.customer_note', 'pos_line_ids.combo_parent_id.customer_note')
+    def _compute_customer_note(self):
+        """A combo is not made itself, so its note is with each product in it."""
+        for item in self:
+            lines = item.pos_line_ids
+            item.customer_note = (lines.combo_parent_id | lines)._wo_customer_notes()
 
     @api.depends('step_ids.state', 'step_ids.station_id', 'step_ids.route', 'step_ids.group', 'step_ids.sequence')
     def _compute_progress(self):

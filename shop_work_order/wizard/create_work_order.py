@@ -1,5 +1,5 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 
@@ -13,6 +13,10 @@ class ShopWorkCreateWizard(models.TransientModel):
     pickup_datetime = fields.Datetime(string='Pickup Time', required=True)
     urgent = fields.Boolean(string='Urgent')
     note = fields.Text(string='Note for workshop')
+
+    @api.onchange('pickup_datetime')
+    def _onchange_pickup_datetime(self):
+        return self.env['shop.work.shop.hours']._onchange_warning(self.pickup_datetime)
 
     def action_create(self):
         self.ensure_one()

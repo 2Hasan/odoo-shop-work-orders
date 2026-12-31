@@ -4,7 +4,9 @@
         <button class="btn btn-light btn-lg lh-lg shop-work-orders-button d-flex align-items-center gap-2 flex-shrink-0 text-nowrap"
                 t-att-class="{'wo-flash': woState.flash, 'active': hasPanel and woState.panelOpen}"
                 t-on-click="onClick">
-            <i class="fa fa-fw fa-lg fa-clipboard"/>
+            <!-- In the place of the icon: the bar of a laptop has no room for both, and the search field needs it. -->
+            <span t-if="urgentCount" class="wo-urgent-badge" title="Urgent orders"><i class="fa fa-bolt"/> <t t-esc="urgentCount"/></span>
+            <i t-else="" class="fa fa-fw fa-lg fa-clipboard"/>
             <span>Orders</span>
             <span class="badge rounded-pill" t-att-class="count ? 'text-bg-danger' : 'text-bg-secondary'" t-esc="count"/>
         </button>

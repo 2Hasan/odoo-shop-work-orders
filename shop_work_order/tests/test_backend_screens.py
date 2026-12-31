@@ -99,3 +99,48 @@ class TestBackendScreens(HttpCase):
         self._load('wo_pos_manager', '/odoo')
         self.start_tour('/odoo/action-shop_work_order.action_shop_work_todays_list', 'shop_work_order_todays_list',
                         login='wo_pos_manager', timeout=120)
+
+    def test_urgent_orders_stand_out(self):
+        """The shop's request of 29/12/2026: in the list, on the cards and in the order itself; not when it is done."""
+        self.env['shop.work.order'].search([]).urgent = False  # the suite also runs on a copy of a working shop
+        self.order.urgent = True
+        self.env['shop.work.order'].create({
+            'partner_id': self.env['res.partner'].create({'name': 'Test finished'}).id, 'state': 'done', 'urgent': True,
+            'pickup_datetime': fields.Datetime.now() - timedelta(hours=2),
+        })
+        self._user('wo_pos_manager', 'point_of_sale.group_pos_manager')
+        self._load('wo_pos_manager', '/odoo')
+        self.browser_js('/odoo/action-shop_work_order.action_shop_work_order', """
+            const until = (what, find) => new Promise((resolve, reject) => {
+                const end = Date.now() + 20000;
+                (function poll() {
+                    const found = find();
+                    if (found) { resolve(found); }
+                    else if (Date.now() > end) { reject(new Error('never happened: ' + what)); }
+                    else { setTimeout(poll, 50); }
+                })();
+            });
+            const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+            const check = (what, ok) => { if (!ok) { throw new Error('wrong: ' + what); } };
+            const red = (node) => {
+                const [r, g, b] = getComputedStyle(node).backgroundColor.match(/\\d+/g).map(Number);
+                return r > 180 && g < 90 && b < 90;
+            };
+            const marked = (parts) => all(parts).filter((part) => all('.text-bg-danger', part).some(
+                (mark) => mark.textContent.trim() === 'Urgent' && red(mark)));
+            (async () => {
+                all('.o_facet_remove')[0].click();  // finished orders too
+                await until('the list', () => all('.o_data_row').some((row) => row.textContent.includes('Test finished')));
+                check('one line', marked('.o_data_row').length === 1);
+                check('of the order', marked('.o_data_row')[0].textContent.includes('Test customer'));
+                all('.o_switch_view.o_kanban')[0].click();
+                await until('the cards', () => all('.o_kanban_record:not(.o_kanban_ghost)').length);
+                check('one card', marked('.o_kanban_record').length === 1);
+                const card = marked('.o_kanban_record')[0];
+                check('of the order', card.textContent.includes('Test customer'));
+                card.click();
+                const ribbon = await until('the order', () => all('.o_form_view .ribbon span')[0]);
+                check('the ribbon', ribbon.textContent.trim() === 'Urgent' && red(ribbon));
+                console.log('test successful');
+            })().catch((error) => console.error(error.message));
+        """, login='wo_pos_manager', timeout=120, ready="!!document.querySelector('.o_data_row')")

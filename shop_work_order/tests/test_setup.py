@@ -15,7 +15,8 @@ class TestSetup(TransactionCase):
     def test_shop_hours_calendar_separate(self):
         calendar = self.env.ref('shop_work_order.shop_hours_calendar')
         self.assertEqual(calendar.name, 'Shop Hours')
-        self.assertEqual(len(calendar.attendance_ids), 7)
+        # Every day but Friday, "4" (the shop's request of 31/12/2026).
+        self.assertEqual(sorted(calendar.attendance_ids.mapped('dayofweek')), ['0', '1', '2', '3', '5', '6'])
         self.assertNotEqual(calendar, self.env.company.resource_calendar_id)
 
     def test_default_lost_reasons(self):

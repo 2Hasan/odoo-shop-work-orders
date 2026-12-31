@@ -72,6 +72,28 @@ class TestReceiptTemplates(TransactionCase):
         # Inside the QR-code block the pickup time never showed on the shop's receipts.
         self._assert_box_on_normal_receipt(etree.fromstring(RECEIPT_20250606))
 
+    # Everything the customer owes the shop (the shop's request of 31/12/2026).
+
+    def _assert_debt_on_normal_receipt(self, receipt):
+        """Once, for every sale and not only those with a work order, above the box with the pickup time. A gift
+        receipt has no amounts."""
+        result = _with_our_receipt(receipt)
+        rows = result.xpath("//div[hasclass('wo-receipt-due')]")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].get('t-if'), 'props.data.wo_customer_due')
+        around = {node.get('t-if') for node in rows[0].iterancestors() if node.get('t-if')}
+        self.assertLessEqual(around, NORMAL_RECEIPT)
+        self.assertTrue(rows[0].xpath("following::div[hasclass('wo-receipt')]"))
+
+    def test_receipt_debt_on_the_installed_build(self):
+        receipt = _template(*INSTALLED_RECEIPT)
+        self._assert_debt_on_normal_receipt(receipt)
+        row = _with_our_receipt(receipt).xpath("//div[hasclass('wo-receipt-due')]")[0]
+        self.assertIn('!props.basic_receipt', [node.get('t-if') for node in row.iterancestors()])
+
+    def test_receipt_debt_on_the_shop_build(self):
+        self._assert_debt_on_normal_receipt(etree.fromstring(RECEIPT_20250606))
+
     def test_ticket_is_printed_as_a_receipt(self):
         # On 18.0+e-20250606 the browser print shows only ".render-container .pos-receipt *": anything else is blank paper.
         ticket = _template('shop_work_order/static/src/pos/ticket/work_ticket.xml', 'shop_work_order.WorkTicket')

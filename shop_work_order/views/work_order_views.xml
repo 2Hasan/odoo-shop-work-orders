@@ -7,13 +7,13 @@
             <list decoration-danger="urgency == 'late'" decoration-warning="urgency == 'soon'"
                   decoration-info="urgency == 'today'">
                 <field name="name"/>
+                <field name="urgent_label" widget="badge" decoration-danger="1" nolabel="1"/>
                 <field name="partner_id"/>
                 <field name="phone" widget="phone"/>
                 <field name="pickup_datetime"/>
                 <field name="state" widget="badge" decoration-success="state == 'ready'" decoration-info="state == 'workshop'"
                        decoration-warning="state in ('design', 'approval')" decoration-muted="state in ('done', 'cancel')"/>
                 <field name="urgency" optional="show"/>
-                <field name="urgent" optional="show"/>
                 <field name="has_problem" optional="show"/>
                 <field name="location_id" optional="hide"/>
                 <field name="is_sample" optional="hide"/>
@@ -27,10 +27,13 @@
         <field name="model">shop.work.order</field>
         <field name="arch" type="xml">
             <kanban default_group_by="state" records_draggable="0">
-                <field name="urgent"/>
                 <field name="has_problem"/>
+                <field name="urgent_label"/>
                 <templates>
                     <t t-name="card">
+                        <div t-if="record.urgent_label.raw_value" class="text-bg-danger rounded fs-4 fw-bold px-2 mb-1">
+                            <i class="fa fa-bolt"/> <t t-esc="record.urgent_label.value"/>
+                        </div>
                         <div class="d-flex justify-content-between">
                             <field name="partner_id" class="fw-bold fs-5"/>
                             <field name="urgency" widget="badge" decoration-danger="urgency == 'late'"
@@ -39,7 +42,6 @@
                         <field name="name"/>
                         <field name="pickup_datetime"/>
                         <div class="d-flex gap-1">
-                            <span t-if="record.urgent.raw_value" class="badge text-bg-warning">Urgent</span>
                             <span t-if="record.has_problem.raw_value" class="badge text-bg-danger">Problem</span>
                         </div>
                     </t>
@@ -70,6 +72,7 @@
                     <field name="state" widget="statusbar" statusbar_visible="design,approval,workshop,ready,done"/>
                 </header>
                 <sheet>
+                    <widget name="web_ribbon" title="Urgent" bg_color="text-bg-danger" invisible="not urgent_label"/>
                     <div class="oe_title">
                         <h1><field name="name" readonly="1"/></h1>
                     </div>
@@ -82,6 +85,7 @@
                             <field name="is_sample"/>
                             <field name="is_delivery"/>
                             <field name="delivery_only"/>
+                            <field name="delivery_note" invisible="not delivery_note"/>
                             <field name="user_id"/>
                         </group>
                         <group>
@@ -94,7 +98,9 @@
                             <field name="sale_order_id" invisible="not sale_order_id"/>
                             <field name="invoice_id" invisible="not invoice_id"/>
                             <field name="lead_id" invisible="not lead_id"/>
-                            <field name="amount_due" invisible="not amount_due"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="customer_due" invisible="not customer_due"/>
+                            <field name="amount_due" invisible="not amount_due or amount_due == customer_due"/>
                         </group>
                     </group>
                     <field name="note" placeholder="Note for workshop"/>
@@ -104,6 +110,7 @@
                                 <list editable="bottom">
                                     <field name="name"/>
                                     <field name="qty"/>
+                                    <field name="customer_note" optional="show"/>
                                     <field name="product_id"/>
                                     <field name="file_path"/>
                                     <field name="progress"/>

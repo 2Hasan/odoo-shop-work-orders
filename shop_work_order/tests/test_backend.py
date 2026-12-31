@@ -42,6 +42,25 @@ class TestBackend(TransactionCase):
         with self.assertRaises(AccessError):
             station.with_user(self.pos_user).write({'beep_count': 5})
 
+    def test_urgent_is_red_while_somebody_has_to_hurry(self):
+        """The shop's request of 29/12/2026: the red mark goes when the order is ready, or it would stay on for days while
+        the order waits on the shelf. A delivery is hurried until it is with the customer."""
+        def red(**values):
+            order = self.env['shop.work.order'].create({
+                'partner_id': self.partner.id, 'pickup_datetime': datetime(2026, 12, 20, 12, 0), **values})
+            marks = {bool(order.urgent_label), self.env['shop.work.pos']._card(order)['pressing']}
+            self.assertEqual(len(marks), 1, 'the office and the till do not agree: %s' % values)
+            return marks.pop()
+
+        for state in ('design', 'approval', 'workshop'):
+            self.assertTrue(red(state=state, urgent=True), state)
+            self.assertFalse(red(state=state), state)
+        self.assertFalse(red(state='ready', urgent=True))
+        self.assertTrue(red(state='ready', urgent=True, is_delivery=True))
+        self.assertFalse(red(state='ready', is_delivery=True))
+        for state in ('done', 'cancel'):
+            self.assertFalse(red(state=state, urgent=True, is_delivery=True), state)
+
     def test_kanban_columns_follow_the_work(self):
         """The columns are in the order of the stages, with the empty ones; finished stages only when asked for."""
         WorkOrder = self.env['shop.work.order']

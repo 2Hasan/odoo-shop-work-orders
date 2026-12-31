@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="shop_work_order_details" xml:space="preserve">
     <t t-name="shop_work_order.OrderDetailsPopup">
-        <Dialog title="titleText" size="'xl'" contentClass="'wo-dialog'">
+        <Dialog title="titleText" size="'xl'" contentClass="card.pressing ? 'wo-dialog wo-dialog-urgent' : 'wo-dialog'">
             <div class="d-flex flex-column gap-3">
                 <div class="wo-details-head">
                     <div t-if="card.pickup" class="wo-details-pickup" t-attf-class="wo-edge-{{ card.urgency }}">
@@ -12,11 +12,11 @@
                     <div class="wo-details-facts">
                         <div class="wo-entry-meta">
                             <span class="wo-chip wo-chip-stage wo-state" t-att-data-state="card.state" t-esc="stateLabel"/>
-                            <span t-if="card.urgent" class="wo-chip wo-chip-soon">Urgent</span>
+                            <span t-if="card.urgent and !card.pressing" class="wo-chip">Urgent</span>
                             <span t-if="card.is_sample" class="wo-chip">Sample</span>
                             <span t-if="card.is_delivery" class="wo-chip">Delivery</span>
                             <span t-if="card.on_account" class="wo-chip">On account</span>
-                            <span t-if="card.amount_due" class="wo-chip wo-chip-late">Amount due: <t t-esc="env.utils.formatCurrency(card.amount_due)"/></span>
+                            <CustomerDue card="card"/>
                         </div>
                         <div class="wo-entry-meta">
                             <span t-if="card.phone" class="d-inline-flex align-items-center gap-1"><i class="fa fa-fw fa-phone"/> <CopyPhone phone="card.phone"/></span>
@@ -35,13 +35,19 @@
                 </div>
 
                 <!-- what was ordered; the send dialog and the workshop show the items themselves -->
-                <div t-if="state.detail.note or (state.detail.items.length and !state.detail.can_send and card.state !== 'workshop')" class="wo-details-order">
+                <div t-if="state.detail.note or state.detail.delivery_note or (state.detail.items.length and !state.detail.can_send and card.state !== 'workshop')" class="wo-details-order">
                     <t t-if="!state.detail.can_send and card.state !== 'workshop'">
-                        <div t-foreach="state.detail.items" t-as="ordered" t-key="ordered.id" class="wo-words">
-                            <t t-esc="ordered.name"/> × <t t-esc="ordered.qty"/>
+                        <div t-foreach="state.detail.items" t-as="ordered" t-key="ordered.id">
+                            <span class="wo-words"><t t-esc="ordered.name"/> × <t t-esc="ordered.qty"/></span>
+                            <t t-if="ordered.customer_note" t-call="shop_work_order.CustomerNote"><t t-set="words" t-value="ordered.customer_note"/></t>
                         </div>
                     </t>
-                    <div t-if="state.detail.note"><span class="text-muted">Note:</span> <t t-esc="state.detail.note"/></div>
+                    <!-- the address: a delivery is no item, and only the cashier sees it -->
+                    <div t-if="state.detail.delivery_note" class="wo-delivery-note">
+                        <span>Delivery</span>
+                        <t t-call="shop_work_order.CustomerNote"><t t-set="words" t-value="state.detail.delivery_note"/></t>
+                    </div>
+                    <div t-if="state.detail.note"><span class="text-muted">Note:</span> <span class="wo-lines" dir="auto" t-esc="state.detail.note"/></div>
                 </div>
 
                 <!-- the time for the action just pressed -->
@@ -92,6 +98,7 @@
                                 <!-- a sold item stays; one that needs no workshop work just gets no station -->
                                 <button t-if="!item.locked" class="btn btn-outline-danger wo-item-delete" t-att-disabled="hasDone(item)" t-on-click="() => this.deleteItem(item_index)">Delete</button>
                             </div>
+                            <t t-if="item.customer_note" t-call="shop_work_order.CustomerNote"><t t-set="words" t-value="item.customer_note"/></t>
                             <t t-foreach="item.routes" t-as="route" t-key="route.key">
                                 <div class="d-flex flex-column gap-2 wo-route-block" t-att-class="{'border-top pt-2': !route_first}">
                                     <div t-if="item.routes.length gt 1" class="d-flex align-items-center gap-2">
@@ -174,7 +181,15 @@
                 </div>
 
                 <!-- workshop -->
-                <div t-if="card.state === 'workshop' and !state.timeAction" class="card p-3 d-flex flex-column gap-2">
+                <div t-if="card.state === 'workshop' and !state.timeAction" class="card p-3 d-flex flex-column gap-2 wo-in-workshop">
+                    <!-- one press: every screen of the workshop shows and sounds this order (the shop's request of 31/12/2026) -->
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span t-if="card.workshop_alert" class="wo-workshop-alert" role="status" t-esc="alertedText"/>
+                        <button class="btn btn-lg wo-alert-workshop" t-att-class="{'wo-alerted': card.workshop_alert}" t-on-click="() => this.tell('alert_workshop')">
+                            <i class="fa fa-bell"/> <t t-if="card.workshop_alert">Alert Again</t><t t-else="">Alert Workshop</t>
+                        </button>
+                        <button t-if="card.workshop_alert" class="btn btn-secondary" t-on-click="() => this.tell('clear_workshop_alert')">Remove Alert</button>
+                    </div>
                     <!-- finished items the customer takes now; the rest stays in the workshop (the shop's request of 19/12/2026) -->
                     <div t-if="state.detail.partial_items.length" class="d-flex flex-column gap-2 wo-partial">
                         <t t-if="state.partialIds">
@@ -183,6 +198,7 @@
                                 <input type="checkbox" class="form-check-input" t-att-checked="state.partialIds.includes(part.id)"
                                        t-on-change="() => this.togglePartial(part.id)"/>
                                 <span class="form-check-label wo-words"><t t-esc="part.name"/> × <t t-esc="part.qty"/></span>
+                                <t t-if="part.customer_note" t-call="shop_work_order.CustomerNote"><t t-set="words" t-value="part.customer_note"/></t>
                             </label>
                             <div class="d-flex gap-2">
                                 <button class="btn btn-lg btn-success" t-att-disabled="!state.partialIds.length" t-on-click="() => this.once(() => this.confirmPartial())">Confirm</button>
@@ -197,10 +213,11 @@
                         <div>
                             <span class="wo-words"><t t-esc="item.name"/> × <t t-esc="item.qty"/></span>
                             <span t-if="item.picked_up" class="badge text-bg-success ms-1"><i class="fa fa-check"/> Picked up <t t-esc="item.picked_up"/></span>
+                            <t t-if="item.customer_note" t-call="shop_work_order.CustomerNote"><t t-set="words" t-value="item.customer_note"/></t>
                             <ItemSteps steps="item.steps"/>
                             <t t-foreach="item.steps" t-as="step" t-key="step.id">
                                 <div t-if="step.state === 'problem'" class="text-danger d-flex gap-2 align-items-center">
-                                    <span><t t-esc="step.station"/>: <t t-if="step.problem_reason" t-esc="step.problem_reason"/><t t-else="">Problem</t></span>
+                                    <span dir="auto"><t t-esc="step.station"/>: <span t-if="step.problem_reason" class="wo-lines" dir="auto" t-esc="step.problem_reason"/><t t-else="">Problem</t></span>
                                     <button class="btn btn-sm btn-danger" t-on-click="() => this.tell('step_retry', {step_id: step.id})">Retry Step</button>
                                 </div>
                             </t>
@@ -262,7 +279,7 @@
                 <!-- every open state: less used, so below the next step; cancelling is apart from the rest -->
                 <div t-if="isOpen" class="wo-details-more">
                     <button class="btn btn-outline-secondary" t-on-click="() => this.tell('set_urgent', {urgent: !card.urgent})">
-                        <t t-if="card.urgent">Not urgent</t><t t-else="">Mark urgent</t>
+                        <i class="fa fa-bolt"/> <t t-if="card.urgent">Not urgent</t><t t-else="">Mark urgent</t>
                     </button>
                     <button class="btn btn-outline-secondary" t-on-click="() => this.askTime('set_pickup')">Edit pickup time</button>
                     <button class="btn btn-outline-danger ms-auto" t-on-click="() => this.once(() => this.cancelOrder())">Cancel work order</button>

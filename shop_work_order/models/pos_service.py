@@ -102,6 +102,14 @@ class ShopWorkPos(models.AbstractModel):
         return '%s %s' % (local.strftime('%d/%m'), self._clock(local))
 
     @api.model
+    def _clock_since(self, dt_utc):
+        """"3:00 PM" today, "20/12 3:00 PM" for another day. False without a time."""
+        if not dt_utc:
+            return False
+        local, now = self._shop_local(dt_utc), self._shop_local(self.env['shop.work.order']._now())
+        return self._clock(local) if local.date() == now.date() else self._day_clock(dt_utc)
+
+    @api.model
     def _local_day_bounds(self, day):
         """UTC naive (start, end) of a shop-local calendar day."""
         calendar = self.env['shop.work.shop.hours']._shop_calendar()
@@ -169,15 +177,18 @@ class ShopWorkPos(models.AbstractModel):
             'approved': order.state == 'approval' and bool(order.approved_at),
             'urgency': order.urgency,
             'urgent': order.urgent,
+            'pressing': order._is_pressing(),
             'is_sample': order.is_sample,
             'is_delivery': order.is_delivery,
             'pickup': self._utc_string(order.pickup_datetime),
             'has_problem': order.has_problem,
+            'workshop_alert': self._clock_since(order.workshop_alert_at),
             'location': order.location_id.name or False,
             'location_id': order.location_id.id or False,
             'contacted_at': self._utc_string(order.contacted_at),
             'delivery_at': self._utc_string(order.delivery_datetime),
             'delivery_out_at': self._utc_string(order.delivery_out_at),
+            'customer_due': order.customer_due,
             'amount_due': order.amount_due,
             'on_account': bool(order.partner_id.wo_pays_on_account
                                or order.partner_id.commercial_partner_id.wo_pays_on_account),
@@ -273,7 +284,7 @@ class ShopWorkPos(models.AbstractModel):
 
     @api.model
     def wo_quick_time(self, preset):
-        """Quick buttons (spec 7.1, 9.1). The time is a UTC string inside shop hours. "moved" says that the
+        """Quick buttons (spec 7.1, 9.1). The time is a UTC string inside shop hours. "moved" is False, or says that the
         shop is closed at the time asked for, so this is its next opening."""
         self._check_pos_user()
         now = self.env['shop.work.order']._now()
@@ -285,14 +296,20 @@ class ShopWorkPos(models.AbstractModel):
             target = local.astimezone(timezone.utc).replace(tzinfo=None)
         else:
             raise UserError(_("Unknown time option."))
-        result = self.env['shop.work.shop.hours']._next_open_time(target)
-        return {'time': fields.Datetime.to_string(result), 'moved': result != target}
+        hours = self.env['shop.work.shop.hours']
+        result = hours._next_open_time(target)
+        moved = False
+        if result != target:
+            day = hours._closed_day(target)
+            moved = (_("The shop is closed on %s. This is the next time it opens.", day) if day
+                     else _("The shop is closed then. This is the next time it opens."))
+        return {'time': fields.Datetime.to_string(result), 'moved': moved}
 
     @api.model
-    def wo_is_open(self, value):
-        """Is the shop open at this UTC time? A manual time outside hours shows a warning (spec 9.1)."""
+    def wo_hours_warning(self, value):
+        """What to say about a UTC time that somebody typed (spec 9.1): False while the shop is open then."""
         self._check_pos_user()
-        return self.env['shop.work.shop.hours']._is_open(self._dt(value))
+        return self.env['shop.work.shop.hours']._hours_warning(self._dt(value))
 
     @api.model
     def wo_due_count(self, day):
@@ -346,10 +363,8 @@ class ShopWorkPos(models.AbstractModel):
         words = text.casefold()
 
         def matches(card):
-            # A note ends with "(20/12 3:00 PM, Ali)": who wrote it is not what the customer wants.
-            notes = [re.sub(r'\([^()]*\)\s*$', '', note) for note in card['summaries']]
             return card['partner_id'] in partner_ids or any(
-                words in (written or '').casefold() for written in (card['name'], card['partner'], *notes))
+                words in (written or '').casefold() for written in (card['name'], card['partner'], card['note']))
 
         return [card for card in self._followup_cards() if matches(card)]
 
@@ -390,7 +405,6 @@ class ShopWorkPos(models.AbstractModel):
         ])
         cards = []
         for lead in sorted(leads, key=lambda l: (l.waiting_on != 'us', l.next_followup_at or datetime.max)):
-            notes = lead.message_ids.filtered(lambda m: m.message_type == 'comment' and m.body)
             cards.append({
                 'id': lead.id,
                 'name': lead.name,
@@ -400,8 +414,9 @@ class ShopWorkPos(models.AbstractModel):
                 'waiting_on': lead.waiting_on,
                 'next_followup_at': self._utc_string(lead.next_followup_at),
                 'no_reply_count': lead.no_reply_count,
-                'summaries': [html2plaintext(body) for body in notes.sorted('id', reverse=True)[:3].mapped('body')],
-                'last_summary': lead.last_summary or '',
+                # The last three as written, with who and when; the note is all of them, for an order.
+                'summaries': [html2plaintext(message.body) for message in lead._wo_comments()[:-4:-1]],
+                'note': lead._wo_note(),
             })
         return cards
 
@@ -496,6 +511,8 @@ class ShopWorkPos(models.AbstractModel):
             'returned': lambda: order.action_returned(),
             'back_to_ready': lambda: order.action_back_to_ready(),
             'set_urgent': lambda: order.write({'urgent': bool(payload.get('urgent'))}),
+            'alert_workshop': lambda: order.action_alert_workshop(),
+            'clear_workshop_alert': lambda: order.action_clear_workshop_alert(),
             'set_pickup': lambda: order.write({'pickup_datetime': self._dt(payload['pickup_datetime'])}),
             'cancel': lambda: order.action_cancel(),
             'step_done': lambda: step_of_order().action_done(),
@@ -548,6 +565,7 @@ class ShopWorkPos(models.AbstractModel):
             'items': [{
                 'name': item.name,
                 'qty': item.qty,
+                'customer_note': item.customer_note or False,
                 'file_path': item.file_path or order.file_path or False,
                 'steps': [{
                     'station': step.station_id.name,
@@ -765,6 +783,7 @@ class ShopWorkPos(models.AbstractModel):
         return {
             'card': self._card(order),
             'note': order.note or False,
+            'delivery_note': order.delivery_note or False,
             'file_path': order.file_path or False,
             'revision_count': order.revision_count,
             'ticket_version': order.ticket_version,
@@ -777,7 +796,8 @@ class ShopWorkPos(models.AbstractModel):
             } if order.state == 'design' and order.change_request_at else False,
             'notes': self._notes(order),
             # A part first (the shop's request of 19/12/2026): the finished items not handed over yet.
-            'partial_items': [{'id': item.id, 'name': item.name, 'qty': item.qty}
+            'partial_items': [{'id': item.id, 'name': item.name, 'qty': item.qty,
+                               'customer_note': item.customer_note or False}
                               for item in order._partial_items()],
             # What the customer must pay before the order leaves; 0 when nothing, or paid on account.
             'owed': order._customer_owes() if order.state == 'ready' else 0,
@@ -788,6 +808,7 @@ class ShopWorkPos(models.AbstractModel):
                 'id': item.id,
                 'name': item.name,
                 'qty': item.qty,
+                'customer_note': item.customer_note or False,
                 'product_id': item.product_id.id or False,
                 'file_path': item.file_path or False,
                 'image_thumb': self._thumb(item),
@@ -838,13 +859,16 @@ class ShopWorkPos(models.AbstractModel):
         return notes
 
     @api.model
-    def wo_card_won(self, lead_id):
-        """Close a follow-up card as won (spec 7.1, criterion 13)."""
+    def wo_card_won(self, lead_id, order_id=False):
+        """Close a follow-up card as won (spec 7.1, criterion 13). order_id is the receipt it became: what is
+        written on the card goes to the note for the workshop (the shop's request of 28/12/2026). Returns that
+        note, for the copy of the receipt at the till."""
         self._check_pos_user()
         lead = self.env['crm.lead'].sudo().browse(lead_id).exists()
-        if lead:
-            lead.action_set_won()
-        return True
+        if not lead:
+            return False
+        lead.action_set_won()
+        return self._paid_receipt(order_id)._wo_add_to_note(lead._wo_note()) if order_id else False
 
     @api.model
     def wo_lost_reasons(self):

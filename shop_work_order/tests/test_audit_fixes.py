@@ -45,6 +45,25 @@ class AuditCommon(WorkOrderPosCommon):
     def _set(self, key, value):
         self.env['ir.config_parameter'].sudo().set_param('shop_work_order.%s' % key, value)
 
+    def _invoice(self, partner, amount, company=None):
+        """An invoice of another day that is not paid."""
+        self.env['account.move'].with_company(company or self.env.company).create({
+            'move_type': 'out_invoice', 'partner_id': partner.id,
+            'invoice_line_ids': [(0, 0, {'name': 'Earlier', 'quantity': 1, 'price_unit': amount, 'tax_ids': False})],
+        }).action_post()
+        self.env.invalidate_all()
+
+    def _receive(self, amount):
+        """The customer pays at the counter: a receivable entry with the money, as Settle Due makes."""
+        receivable = self.partner.property_account_receivable_id
+        bank = self.env['account.journal'].search([
+            ('type', '=', 'bank'), ('company_id', '=', self.env.company.id)], limit=1)
+        self.env['account.move'].create({'journal_id': bank.id, 'line_ids': [
+            (0, 0, {'account_id': bank.default_account_id.id, 'debit': amount, 'name': 'Paid'}),
+            (0, 0, {'account_id': receivable.id, 'partner_id': self.partner.id, 'credit': amount, 'name': 'Paid'}),
+        ]}).action_post()
+        self.env.invalidate_all()
+
 
 @tagged('post_install', '-at_install')
 class TestSearch(AuditCommon):
@@ -135,13 +154,7 @@ class TestHandOver(AuditCommon):
         """3. Sold on the customer's account, then paid: the card no longer says that the customer owes."""
         order = self._wo_for(self._sync(self._wo_order_data(payments=[(self.pay_later_pm, 20)])))
         self.assertEqual(self.pos.wo_order_detail(order.id)['card']['amount_due'], 20)
-        # An invoice of another day does not make this order dearer.
-        invoice = self.env['account.move'].create({
-            'move_type': 'out_invoice', 'partner_id': self.partner.id,
-            'invoice_line_ids': [(0, 0, {'name': 'Earlier', 'quantity': 1, 'price_unit': 7.0, 'tax_ids': False})],
-        })
-        invoice.action_post()
-        self.env.invalidate_all()
+        self._invoice(self.partner, 7)  # of another day: it does not make this order dearer
         self.assertEqual(self.pos.wo_order_detail(order.id)['card']['amount_due'], 20)
         self.partner.wo_pays_on_account = True  # still shown to the cashier, but it does not stop the pickup
         self.assertEqual(self.pos.wo_order_detail(order.id)['card']['amount_due'], 20)
@@ -150,17 +163,6 @@ class TestHandOver(AuditCommon):
         self._receive(5)
         self.assertEqual(self.pos.wo_order_detail(order.id)['card']['amount_due'], 0)
         self.assertEqual(order.pay_later_amount, 20)  # what was sold on the account that day stays known
-
-    def _receive(self, amount):
-        """The customer pays at the counter: a receivable entry with the money, as Settle Due makes."""
-        receivable = self.partner.property_account_receivable_id
-        bank = self.env['account.journal'].search([
-            ('type', '=', 'bank'), ('company_id', '=', self.env.company.id)], limit=1)
-        self.env['account.move'].create({'journal_id': bank.id, 'line_ids': [
-            (0, 0, {'account_id': bank.default_account_id.id, 'debit': amount, 'name': 'Paid'}),
-            (0, 0, {'account_id': receivable.id, 'partner_id': self.partner.id, 'credit': amount, 'name': 'Paid'}),
-        ]}).action_post()
-        self.env.invalidate_all()
 
     def test_undo_is_refused_after_a_pickup(self):
         """What the customer has taken cannot go back to the station."""

@@ -8,12 +8,17 @@
                 <div t-if="state.dueCount !== null" class="text-muted">
                     Orders already due that day: <b t-esc="state.dueCount"/>
                 </div>
-                <div class="form-check">
+                <label class="wo-urgent-check" t-att-class="{'wo-urgent-on': state.urgent}">
                     <input type="checkbox" class="form-check-input" id="wo_urgent_check" t-model="state.urgent"/>
-                    <label class="form-check-label" for="wo_urgent_check">Urgent</label>
-                </div>
+                    <i class="fa fa-bolt"/> <span>Urgent</span>
+                </label>
                 <label class="fw-bold" for="wo_note_text">Note for workshop</label>
                 <textarea class="form-control" id="wo_note_text" rows="3" t-model="state.note"/>
+                <div t-if="followupWords" class="alert alert-info mb-0 d-flex flex-column gap-2 align-items-start wo-followup-words" role="status">
+                    <div class="fw-bold">This customer has an open follow-up:</div>
+                    <div class="wo-lines" dir="auto" t-esc="followupWords"/>
+                    <button class="btn btn-secondary" t-on-click="addFollowupWords">Add to the note</button>
+                </div>
                 <div t-if="state.error" class="alert alert-danger mb-0" role="alert"><t t-esc="state.error"/></div>
             </div>
             <t t-set-slot="footer">

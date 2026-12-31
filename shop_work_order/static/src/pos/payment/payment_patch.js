@@ -91,7 +91,10 @@ patch(PaymentScreen.prototype, {
             const card = await callWo(this.pos, "wo_open_card_for_partner", [partner.id]);
             if (card && (await askYesNo(this.dialog, _t("Follow-up"),
                 _t("This customer has an open follow-up. Close it as won?")))) {
-                await callWo(this.pos, "wo_card_won", [card]);
+                // The follow-up became this receipt: what is written on it goes to the note for the workshop, unless
+                // the Work Order dialog showed it already (the shop's request of 28/12/2026).
+                const seen = order.uiState.woFollowupSeen === card;
+                order.wo_note = (await callWo(this.pos, "wo_card_won", seen ? [card] : [card, order.id])) || order.wo_note;
             }
         }
     },

@@ -76,7 +76,7 @@ export class ReceiptButton extends Component {
         }
         // The dialog writes the answers on what it is given: not on the receipt, which the server changes.
         const { wo_pickup_datetime, wo_urgent, wo_note } = receipt;
-        const request = { wo_pickup_datetime, wo_urgent, wo_note };
+        const request = { wo_pickup_datetime, wo_urgent, wo_note, partner_id: customer };
         if (!(await makeAwaitable(this.dialog, WorkOrderPopup, { order: request }))) {
             return false;
         }

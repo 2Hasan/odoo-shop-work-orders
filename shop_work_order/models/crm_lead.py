@@ -1,5 +1,12 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
+import re
+
 from odoo import _, api, fields, models
+from odoo.tools import html2plaintext
+
+# A follow-up ends with " (20/12 3:00 PM, Ali)". Until 18.0.1.3.0 the time was "20/12 15:00", in the first version
+# "2026-12-20 15:00:00". A name can have brackets of its own, and so can what was written before it.
+WHO_AND_WHEN = re.compile(r'(.*)\s\((?:\d{4}-)?\d\d[-/]\d\d \d{1,2}:\d\d[^,،()]*[,،] .*\)$', re.DOTALL)
 
 
 class CrmLead(models.Model):
@@ -22,7 +29,7 @@ class CrmLead(models.Model):
             if waiting_on:
                 values['waiting_on'] = waiting_on
             if text:
-                values['last_summary'] = text  # becomes the order note on 'Convert to Order' (spec 7.2)
+                values['last_summary'] = text  # for the CRM app; an order takes _wo_note()
             lead.write(values)
             lead.message_post(message_type='comment', subtype_xmlid='mail.mt_note', body=_("%(text)s (%(time)s, %(user)s)") % {
                 'text': text,
@@ -41,6 +48,20 @@ class CrmLead(models.Model):
         self.message_post(message_type='comment', subtype_xmlid='mail.mt_note', body=body)
         enough = self.env['shop.work.config']._param('suggest_close_no_reply')
         return bool(enough) and self.no_reply_count >= enough  # 0: never suggest it
+
+    def _wo_comments(self):
+        """What people wrote on the card, here and in the CRM app, the oldest first."""
+        self.ensure_one()
+        return self.message_ids.filtered(lambda message: message.message_type == 'comment' and message.body).sorted('id')
+
+    def _wo_note(self):
+        """The note for the workshop of an order made from this card (spec 7.2): everything written on it, without
+        who wrote it and when, and without the calls nobody answered. The order got only the last follow-up: the
+        size and the colour written before it were lost (the shop's request of 28/12/2026)."""
+        # "No reply" is in the language of whoever wrote it.
+        no_reply = {self.with_context(lang=code).env._("No reply") for code, _name in self.env['res.lang'].get_installed()}
+        texts = [WHO_AND_WHEN.sub(r'\1', html2plaintext(body)) for body in self._wo_comments().mapped('body')]
+        return '\n'.join(dict.fromkeys(text for text in texts if text and text.partition(':')[0] not in no_reply))
 
     @api.model
     def _wo_create(self, partner, summary, next_at, waiting_on):

@@ -5,7 +5,7 @@ import { Navbar } from "@point_of_sale/app/navbar/navbar";
 import { usePos } from "@point_of_sale/app/store/pos_hook";
 import { patch } from "@web/core/utils/patch";
 import { useService } from "@web/core/utils/hooks";
-import { oneAtATime } from "../common";
+import { oneAtATime, urgentOrders } from "../common";
 import { showDialog } from "../dialogs/ask";
 import { OrdersPopup } from "../dialogs/orders_popup";
 
@@ -27,6 +27,11 @@ export class ShopWorkOrdersButton extends Component {
 
     get hasPanel() {
         return this.woState.wide && this.pos.mainScreen.component?.name === "ProductScreen";
+    }
+
+    /** Beside the products, the red bar of the list says it already. */
+    get urgentCount() {
+        return this.hasPanel && this.woState.panelOpen ? 0 : urgentOrders(this.woState.summary).length;
     }
 
     onClick() {

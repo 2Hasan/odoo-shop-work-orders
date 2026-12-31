@@ -32,23 +32,25 @@ class TestShopHours(TransactionCase):
         self.assertTrue(self.hours._is_open(datetime(2026, 12, 15, 12, 0)))
 
     def _holiday(self, calendar):
+        """A Wednesday years ahead: the Time Off app refuses a second holiday on a day that has one, and the database
+        can have its own."""
         return self.env['resource.calendar.leaves'].create({
             'name': 'National day', 'calendar_id': calendar.id, 'company_id': self.calendar.company_id.id,
-            'date_from': datetime(2026, 12, 16, 0, 0), 'date_to': datetime(2026, 12, 16, 20, 0),
+            'date_from': datetime(2031, 3, 5, 0, 0), 'date_to': datetime(2031, 3, 5, 20, 0),
         })
 
     def test_staff_holiday_does_not_close_the_shop(self):
         """A public holiday in Odoo is about the staff's hours. The shop sells on the national day."""
         self._holiday(self.env['resource.calendar'])
-        self.assertTrue(self.hours._is_open(datetime(2026, 12, 16, 12, 0)))
+        self.assertTrue(self.hours._is_open(datetime(2031, 3, 5, 12, 0)))
         self.assertEqual(
-            self.hours._next_open_time(datetime(2026, 12, 15, 23, 30)),
-            datetime(2026, 12, 16, 10, 0),
+            self.hours._next_open_time(datetime(2031, 3, 4, 23, 30)),
+            datetime(2031, 3, 5, 10, 0),
         )
 
     def test_holiday_of_the_shop_hours_closes_the_shop(self):
         self._holiday(self.calendar)
-        self.assertFalse(self.hours._is_open(datetime(2026, 12, 16, 12, 0)))
+        self.assertFalse(self.hours._is_open(datetime(2031, 3, 5, 12, 0)))
 
     def test_company_calendar_untouched(self):
         self.assertNotEqual(self.calendar, self.env.company.resource_calendar_id)

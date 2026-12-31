@@ -9,7 +9,8 @@ export class WoTimeField extends Component {
 
     setup() {
         this.pos = usePos();
-        this.state = useState({ outsideHours: false, moved: false, error: "" });
+        // "moved" and "warning" are the server's words: it knows which days the shop is closed.
+        this.state = useState({ moved: "", warning: "", error: "" });
     }
 
     /** The chosen time in words. The field itself follows the browser's date order, often month first. */
@@ -22,20 +23,23 @@ export class WoTimeField extends Component {
         try {
             const { time, moved } = await callWo(this.pos, "wo_quick_time", [key]);
             await this.update(utcToInput(time));
-            this.state.moved = moved;
+            this.state.moved = moved || "";
         } catch (error) {
             this.state.error = errorMessage(error);
         }
     }
 
     async update(value) {
-        this.state.outsideHours = false;
-        this.state.moved = false;
+        this.state.warning = "";
+        this.state.moved = "";
         this.props.onChange(value);
-        const utc = inputToUtc(value);
+        const utc = (this.asked = inputToUtc(value));
         if (utc) {
             try {
-                this.state.outsideHours = !(await callWo(this.pos, "wo_is_open", [utc]));
+                const warning = await callWo(this.pos, "wo_hours_warning", [utc]);
+                if (this.asked === utc) { // not another time in the meantime
+                    this.state.warning = warning || "";
+                }
             } catch {
                 // Offline: the warning is only advice, so the time is accepted without it.
             }

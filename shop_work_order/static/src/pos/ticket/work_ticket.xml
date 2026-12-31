@@ -3,14 +3,15 @@
     <!-- "pos-receipt": on 18.0+e-20250606 the browser print shows nothing else, and the paper came out blank. -->
     <t t-name="shop_work_order.WorkTicket">
         <div class="pos-receipt wo-ticket p-2" style="width: 280px; font-family: monospace;">
-            <div class="text-center" style="font-size: 28px; font-weight: 800;"><t t-esc="props.data.number"/></div>
-            <div class="text-center">Version <t t-esc="props.data.version"/></div>
+            <div t-if="props.data.urgent" class="wo-ticket-urgent">URGENT</div>
+            <div style="font-size: 28px; font-weight: 800;"><t t-esc="props.data.number"/></div>
+            <div>Version <t t-esc="props.data.version"/></div>
             <div t-if="props.data.is_sample" class="wo-ticket-mark">SAMPLE</div>
-            <div t-if="props.data.urgent" class="wo-ticket-mark">URGENT</div>
             <t t-if="pickup" t-call="shop_work_order.PickupBox"/>
             <hr/>
             <t t-foreach="props.data.items" t-as="item" t-key="item_index">
-                <div class="fw-bold"><t t-esc="item.name"/> × <t t-esc="item.qty"/></div>
+                <div class="wo-ticket-item"><t t-esc="item.name"/> × <t t-esc="item.qty"/></div>
+                <t t-if="item.customer_note" t-call="shop_work_order.CustomerNote"><t t-set="words" t-value="item.customer_note"/></t>
                 <!-- In Arabic a route is read from the right, and its arrow points to the left; a path is read from the
                      left in every language (the check of 24/12/2026). -->
                 <div t-foreach="routesOf(item)" t-as="route" t-key="route_index">
@@ -21,7 +22,7 @@
                 <div t-foreach="stepFiles(item)" t-as="step" t-key="step_index"><t t-esc="step.station"/>: <span dir="ltr" t-esc="step.file_path"/></div>
             </t>
             <hr/>
-            <div t-if="props.data.note">Note: <t t-esc="props.data.note"/></div>
+            <div t-if="props.data.note">Note: <span class="wo-lines" dir="auto" t-esc="props.data.note"/></div>
             <div class="wo-paper-feed">.</div>
         </div>
     </t>

@@ -12,6 +12,7 @@ STEP_STATES = [
     ('paused', 'Paused'),
     ('cancel', 'Cancelled'),
 ]
+REASON_LENGTH = 500  # letters: the station page takes no more either
 
 
 class ShopWorkStep(models.Model):
@@ -160,8 +161,10 @@ class ShopWorkStep(models.Model):
         return True
 
     def action_problem(self, reason=''):
+        """reason: one of the page's reasons, or what the worker wrote (the shop's request of 28/12/2026)."""
         if any(step.state not in ('ready', 'problem') for step in self):
             raise UserError(_("This step is not ready yet."))
+        reason = reason.strip()[:REASON_LENGTH] if isinstance(reason, str) else ''
         self.write({'state': 'problem', 'problem_reason': reason, 'problem_at': self._now()})
         return True
 

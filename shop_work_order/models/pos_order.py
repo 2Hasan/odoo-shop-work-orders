@@ -1,5 +1,6 @@
 # Part of the shop_work_order module. See work-orders-module-spec.md.
 import logging
+from functools import partial
 
 from odoo import _, api, fields, models
 from odoo.tools import float_round
@@ -22,6 +23,9 @@ class PosOrder(models.Model):
     # Computed, not stored: computed in one batch (spec 5.6).
     wo_name = fields.Char(string='Work order number', compute='_compute_wo_batch')
     wo_count = fields.Integer(string='Work orders', compute='_compute_wo_batch')
+    # Printed on the receipt (the shop's request of 31/12/2026), so in the currency of its till.
+    wo_customer_due = fields.Monetary(string='Total owed by the customer', currency_field='currency_id',
+                                      compute='_compute_wo_customer_due', compute_sudo=True)
 
     def _compute_wo_batch(self):
         rows = self.env['shop.work.order'].sudo().search_read(
@@ -37,6 +41,17 @@ class PosOrder(models.Model):
         for order in self:
             order.wo_name = names.get(order.id, False)
             order.wo_count = counts.get(order.id, 0)
+
+    @api.depends('partner_id', 'company_id', 'currency_id')
+    def _compute_wo_customer_due(self):
+        """What the customer owes the shop now, also on an old receipt. The till reads it with every sale: whatever goes
+        wrong here, the sale is saved."""
+        today = fields.Date.context_today(self)
+        for company, receipts in self.grouped('company_id').items():
+            balances = receipts[:1]._wo_safe(partial(receipts.partner_id._wo_balances, company)) or {}
+            for receipt in receipts:
+                receipt.wo_customer_due = company.currency_id._convert(
+                    balances.get(receipt.partner_id.id, 0.0), receipt.currency_id, company, today)
 
     # ----- helpers --------------------------------------------------------
 
@@ -141,6 +156,20 @@ class PosOrder(models.Model):
             self.wo_delivery_processed = True
         return work_order
 
+    def _wo_add_to_note(self, words):
+        """Add words to the note for the workshop, once: on the work order, and on the receipt for a work order
+        made later. Returns the note of the receipt."""
+        self.ensure_one()
+
+        def with_words(note):
+            return note if words in (note or '') else '\n'.join(filter(None, [note, words]))
+
+        self.wo_note = with_words(self.wo_note)
+        work_order = self._wo_in_use()
+        if work_order:
+            work_order.note = with_words(work_order.note)
+        return self.wo_note or False
+
     def _process_saved_order(self, draft):
         res = super()._process_saved_order(draft)
         if draft:
@@ -199,3 +228,8 @@ class PosOrderLine(models.Model):
         refunds = self.refund_orderline_ids.filtered(lambda line: line.order_id.state in PAID)
         digits = self.env['decimal.precision'].precision_get('Product Unit of Measure')
         return float_round(self.qty + sum(refunds.mapped('qty')), precision_digits=digits)
+
+    def _wo_customer_notes(self):
+        """What the cashier wrote on these lines with Odoo's Customer Note button, each text once."""
+        notes = [(note or '').strip() for note in self.mapped('customer_note')]
+        return '\n'.join(dict.fromkeys(filter(None, notes)))

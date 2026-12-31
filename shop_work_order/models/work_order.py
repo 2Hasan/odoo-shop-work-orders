@@ -30,6 +30,10 @@ class ShopWorkOrder(models.Model):
     phone = fields.Char(compute='_compute_phone', search='_search_phone', string='Phone')
     pickup_datetime = fields.Datetime(string='Pickup Time', tracking=True)
     urgent = fields.Boolean(string='Urgent', tracking=True)
+    # The word itself, for the red mark in the office: a tick in a column was not seen (the shop's request of 29/12/2026).
+    urgent_label = fields.Char(string='Urgent label', compute='_compute_urgent_label')
+    # The cashier alerts the workshop about this order (the shop's request of 31/12/2026), until the work on it is over.
+    workshop_alert_at = fields.Datetime(string='Workshop alerted at', copy=False)
     note = fields.Text(string='Note for workshop')
     state = fields.Selection(ORDER_STATES, string='Status', default='design', required=True,
                              tracking=True, index=True, group_expand='_group_expand_state')
@@ -56,6 +60,9 @@ class ShopWorkOrder(models.Model):
     done_at = fields.Datetime(string='Done at', copy=False)
     is_delivery = fields.Boolean(string='Delivery', default=False)
     delivery_only = fields.Boolean(string='Delivery only', default=False, copy=False)
+    # The address: the cashier writes it as the Customer Note of the delivery, which is no item of the order (the
+    # shop's request of 28/12/2026). For the one who brings the order, so not on the ticket or the station page.
+    delivery_note = fields.Text(string='Delivery note', compute='_compute_delivery_note', compute_sudo=True)
     delivery_datetime = fields.Datetime(string='Agreed delivery time', copy=False)
     delivery_out_at = fields.Datetime(string='Out for delivery at', copy=False)
     delivered_at = fields.Datetime(string='Delivered at', copy=False)
@@ -69,7 +76,11 @@ class ShopWorkOrder(models.Model):
     source_display = fields.Char(string='Source', copy=False)
     currency_id = fields.Many2one('res.currency', related='company_id.currency_id')
     pay_later_amount = fields.Monetary(string='Put on account', currency_field='currency_id', copy=False)
-    amount_due = fields.Monetary(string='Amount due', currency_field='currency_id', compute='_compute_amount_due')
+    # Everything the customer owes the shop, not only for this order (the shop's request of 31/12/2026), and the part of
+    # it that is for this one.
+    customer_due = fields.Monetary(string='Total owed by the customer', currency_field='currency_id',
+                                   compute='_compute_amount_due')
+    amount_due = fields.Monetary(string='From this order', currency_field='currency_id', compute='_compute_amount_due')
     item_ids = fields.One2many('shop.work.item', 'work_order_id', string='Items')
     step_ids = fields.One2many('shop.work.step', 'work_order_id', string='Steps')
     has_problem = fields.Boolean(compute='_compute_has_problem', store=True)
@@ -118,6 +129,33 @@ class ShopWorkOrder(models.Model):
 
     # ----- computed ------------------------------------------------------
 
+    def _is_pressing(self):
+        """Marked urgent, and somebody still has to hurry: until it is ready, and a delivery until it is with the customer.
+        An order can wait on the shelf for days; all red by then, the mark would not be seen any more."""
+        self.ensure_one()
+        return self.urgent and (self.state in ('design', 'approval', 'workshop')
+                                or self.state == 'ready' and self.is_delivery)
+
+    @api.depends('urgent', 'state', 'is_delivery')
+    def _compute_urgent_label(self):
+        for order in self:
+            order.urgent_label = _("Urgent") if order._is_pressing() else False
+
+    @api.depends('is_delivery', 'pos_order_id')
+    def _compute_delivery_note(self):
+        """Read from the receipts the delivery was sold on: those given to this order, and its own, unless that
+        delivery was given to other orders (spec 7.1)."""
+        Link = self.env['shop.work.delivery.link']
+        product_id = self.env['pos.order']._wo_delivery_product_id()
+        for order in self:
+            receipts = self.env['pos.order']
+            if order.is_delivery and product_id:
+                receipts = Link.search([('work_order_ids', 'in', order.ids)]).pos_order_id
+                if not Link.search([('pos_order_id', '=', order.pos_order_id.id)]).work_order_ids:
+                    receipts |= order.pos_order_id
+            order.delivery_note = receipts.lines.filtered(
+                lambda line: line.product_id.id == product_id and line._wo_quantity() > 0)._wo_customer_notes()
+
     @api.depends('partner_id.phone', 'partner_id.mobile', 'partner_id.name')
     def _compute_phone(self):
         for order in self:
@@ -141,17 +179,17 @@ class ShopWorkOrder(models.Model):
 
     @api.depends('pay_later_amount', 'partner_id', 'company_id')
     def _compute_amount_due(self):
-        """What the customer still owes for this order: what the receipt put on their account, until it is paid.
-        A payment does not say which receipt it is for, so this is never more than what they owe now."""
-        balances = {}
-        for order in self:
-            amount = order.pay_later_amount
-            if amount:
-                customer = (order.partner_id, order.company_id)
-                if customer not in balances:
-                    balances[customer] = order._customer_balance()
-                amount = min(amount, balances[customer])
-            order.amount_due = amount
+        """What the customer owes the shop now. Of this order: what the receipt put on their account, until it is
+        paid. A payment does not say which receipt it is for, so the part is never more than the whole."""
+        for company, orders in self.grouped('company_id').items():
+            balances = orders.partner_id._wo_balances(company)
+            for order in orders:
+                order.customer_due = balances.get(order.partner_id._origin.id, 0.0)
+                order.amount_due = min(order.pay_later_amount, order.customer_due)
+
+    @api.onchange('pickup_datetime')
+    def _onchange_pickup_datetime(self):
+        return self.env['shop.work.shop.hours']._onchange_warning(self.pickup_datetime)
 
     # ----- constraints ----------------------------------------------------
 
@@ -183,6 +221,8 @@ class ShopWorkOrder(models.Model):
     def write(self, vals):
         if vals.get('file_path'):
             vals = dict(vals, file_path=self.env['shop.work.item'].clean_file_path(vals['file_path']))
+        if 'state' in vals:
+            vals = dict(vals, workshop_alert_at=False)  # ready, back in design or cancelled: nobody has to come any more
         result = super().write(vals)
         if vals.get('state') in ('done', 'cancel'):
             self._drop_previews()
@@ -277,6 +317,19 @@ class ShopWorkOrder(models.Model):
                     order._complete_if_done(now)
             except Exception:
                 _logger.exception("Could not free work order %s", order.name)
+
+    def action_alert_workshop(self):
+        """The cashier needs this order now, such as when the customer stands in the shop: every screen of the workshop
+        shows and sounds it. Pressed again, it sounds again."""
+        for order in self:
+            if order.state != 'workshop':
+                raise UserError(_("The workshop can be alerted only about an order that it has."))
+            order.workshop_alert_at = order._now()
+        return True
+
+    def action_clear_workshop_alert(self):
+        self.write({'workshop_alert_at': False})
+        return True
 
     def action_return_to_design(self):
         for order in self:
@@ -485,33 +538,7 @@ class ShopWorkOrder(models.Model):
         partner = self.partner_id
         if partner.wo_pays_on_account or partner.commercial_partner_id.wo_pays_on_account:
             return 0.0
-        return self._customer_balance()
-
-    def _customer_balance(self):
-        """What the customer owes the shop now, in the company's currency. Odoo's own figure, the one Settle Due
-        shows, when that module is installed; otherwise the same sum: the open receivables of the customer and
-        what was put on the customer's account in sessions still open."""
-        self.ensure_one()
-        partner = self.partner_id
-        if not partner:
-            return 0.0
-        currency = self.company_id.currency_id
-        if hasattr(partner, 'get_total_due'):
-            owed = partner.sudo().with_company(self.company_id).get_total_due(currency.id)
-        else:
-            receivable = self.env['account.move.line'].sudo().search([
-                ('partner_id', 'child_of', partner.commercial_partner_id.id),
-                ('account_id.account_type', '=', 'asset_receivable'),
-                ('parent_state', '=', 'posted'),
-                ('reconciled', '=', False),
-            ])
-            on_account = self.env['pos.payment'].sudo().search([
-                ('pos_order_id.partner_id', '=', partner.id),
-                ('pos_order_id.state', '=', 'paid'),
-                ('pos_order_id.session_id.state', '!=', 'closed'),
-            ]).filtered(lambda p: p.payment_method_id.type == 'pay_later')
-            owed = sum(receivable.mapped('amount_residual')) + sum(on_account.mapped('amount'))
-        return owed if currency.compare_amounts(owed, 0) > 0 else 0.0
+        return partner._wo_balances(self.company_id).get(partner.id, 0.0)
 
     def _check_paid(self):
         owed = self._customer_owes()
